@@ -44,9 +44,9 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Customers, tickets, messages, ticket events and outbox with validators; per-tenant ticket counter
 - [x] HMAC-signed inbound webhook; idempotent by `(tenantId, Message-ID)`; threading by reply token and headers in one transaction
 - [x] Queue and detail endpoints with keyset cursor pagination and `ETag`
-- [ ] Agent queue and conversation view with public/internal separation
-- [ ] Duplicate, bad-signature, out-of-order and HTML-sanitization tests through the UI; threading rules and sample payloads
-- [ ] 400 deterministic synthetic tickets across three tenants; identical reseed
+- [x] Agent queue and conversation view with public/internal separation
+- [x] Duplicate, bad-signature, out-of-order and HTML-sanitization tests through the UI; threading rules and sample payloads
+- [x] 400 deterministic synthetic tickets across three tenants; identical reseed
 
 ## Risks
 

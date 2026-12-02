@@ -61,7 +61,7 @@ browser ──(web origin, cookie)──▶ Next.js server ──(/api/* rewrite
 
 ## Demo accounts
 
-`pnpm seed` creates two fictional workspaces and seven staff accounts; the table is in [Local setup → Seed data](../setup.md#seed-data).
+`pnpm seed` creates three fictional workspaces and eleven staff accounts; the table is in [Local setup → Seed data](../setup.md#seed-data).
 
 - Every account uses the reserved `.example` domain and invented names; no real person or company is involved, and no real data may be loaded into a demo database.
 - All demo accounts share one password, `SEED_DEMO_PASSWORD`, which is never committed. The seed refuses an empty, short (under 12 characters) or placeholder value.

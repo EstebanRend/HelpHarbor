@@ -79,6 +79,48 @@ One multi-document transaction (`InboundService`), retried by the driver on tran
 
 `occurredAt` is the sender's `sentAt`, capped at the time of arrival so a future date cannot pin a ticket to the top of the queue. Conversations are ordered by `occurredAt`, so out-of-order deliveries still read in the order they were written.
 
+### Threading rules at a glance
+
+| Incoming email | Result | `thread` |
+|---|---|---|
+| To `<slug>@…`, no known Message-ID in its headers | New ticket | `new_ticket` |
+| To `<slug>+<token>@…` with the token of a ticket in this workspace | Joins that ticket, whoever sends it | `reply_token` |
+| To `<slug>+<token>@…` with a token from another workspace or no ticket | Token ignored; headers or a new ticket | — |
+| `In-Reply-To`/`References` names a stored message of the same customer | Joins that ticket | `headers` |
+| Same, but the stored message belongs to another customer | New ticket | `new_ticket` |
+| A stored message lists this email's Message-ID in its own references (the answer arrived first) | Joins the answer's ticket; shown before it because it was written earlier | `headers` |
+| Any match whose ticket is `closed` | New follow-up ticket pointing at the closed one | `follow_up` |
+| Same Message-ID and content as a stored email | Nothing stored, original result returned (`200`) | original |
+| Same Message-ID, different content | Rejected (`409`) | — |
+
+### Sample payloads
+
+Send these to a local API with `INBOUND_WEBHOOK_SECRET` set in `.env`. The signature covers the exact bytes, so sign the same string you send:
+
+```bash
+send() {
+  local body=$1 t sig
+  t=$(date +%s)
+  sig=$(printf '%s.%s' "$t" "$body" | openssl dgst -sha256 -hmac "$INBOUND_WEBHOOK_SECRET" | sed 's/^.* //')
+  curl -sS http://localhost:4000/api/v1/inbound/email \
+    -H 'content-type: application/json' -H "x-helpharbor-signature: t=$t,v1=$sig" --data-raw "$body"; echo
+}
+
+# 1. A new ticket in Acme Cloud
+send '{"messageId":"<q1.0001@mail.northwind.example>","from":{"email":"dana.pike@northwind.example","name":"Dana Pike"},"to":"acme-cloud@inbound.helpharbor.example","subject":"Invoice question","text":"Where can I download last month'"'"'s invoice?","sentAt":"2026-12-01T09:15:00+01:00"}'
+
+# 2. The same email again (a provider retry): 200 "duplicate", nothing stored
+#    — repeat the command above
+
+# 3. A reply by headers: joins the ticket from 1
+send '{"messageId":"<q1.0002@mail.northwind.example>","inReplyTo":"<q1.0001@mail.northwind.example>","references":["<q1.0001@mail.northwind.example>"],"from":{"email":"dana.pike@northwind.example"},"to":"acme-cloud@inbound.helpharbor.example","subject":"Re: Invoice question","text":"Found it, thanks.","sentAt":"2026-12-01T10:02:00+01:00"}'
+
+# 4. HTML mail: the script, image and javascript: link are removed before storing
+send '{"messageId":"<q2.0001@mail.bluefjord.example>","from":{"email":"ravi.okoro@bluefjord.example"},"to":"acme-cloud@inbound.helpharbor.example","subject":"Screenshot","html":"<p>See <b>below</b></p><script>alert(1)</script><img src=x onerror=alert(2)><a href=\"javascript:alert(3)\">details</a>","sentAt":"2026-12-01T11:00:00Z"}'
+```
+
+To see the out-of-order case, send 3 before 1 (with new Message-IDs): both land on one ticket, and the console shows 1 first because it was written first.
+
 ## Agent API
 
 All routes need a session and `tickets:read` (every role has it). The workspace is the session's active one; a ticket id from another workspace, an unknown id and a malformed id all answer `404 not_found`.
@@ -92,3 +134,23 @@ All routes need a session and `tickets:read` (every role has it). The workspace 
 Cursors are opaque keyset positions (sort value + `_id`) bound to the list they came from: a queue cursor used with another view, or a message cursor used on another ticket, answers `400 invalid_cursor`. Query parameters are validated strictly, so `?view[$ne]=x` or a repeated parameter is a `400`.
 
 Because the queue is sorted by activity, a ticket that receives a message while someone is paging can move to an earlier page. Realtime updates, planned for a later week, will tell the console to refetch.
+
+## Agent console
+
+`/console` in the web app reads these endpoints on the server with the agent's session; the browser never calls the API for the queue directly. All state is in the URL, so every view, page and ticket can be linked and reloaded:
+
+| Parameter | Meaning |
+|---|---|
+| `view` | Queue view (`active` by default) |
+| `cursor` | Queue page; "Next page" follows `nextCursor`, "First page" drops it |
+| `ticket` | Open ticket |
+| `show` | `all` (default), `public` or `internal` messages of the open ticket |
+| `messages` | Conversation page for long threads |
+
+Malformed values fall back to the defaults instead of reaching the API. Switching workspace drops the parameters, because ticket ids and cursors belong to the old workspace; an id from another workspace shows "does not exist in the current workspace", the same answer as an unknown id.
+
+Public and internal messages are kept apart: every message says who can see it ("From the customer", "Public reply · sent to the customer", "Internal note · only your team can see this"), internal notes have their own dashed, amber style, and the filter shows either kind on its own with its count.
+
+Messages show the plain-text body. When an email had HTML, "Show formatted email" opens the sanitized HTML in an iframe with an empty `sandbox` (no scripts, forms, popups or same-origin access) and a `default-src 'none'` Content Security Policy, so even a sanitizer gap could not run code or load remote content. Times are shown in the workspace's time zone.
+
+`apps/e2e/tests/queue.spec.ts` covers views and paging on the seeded data, internal-note labelling and filtering, foreign ticket ids, and four inbound cases through the UI: a redelivered email appears once, a badly signed one never appears, a reply that arrived first is threaded and shown in writing order, and hostile HTML neither runs nor shows up in the formatted view.

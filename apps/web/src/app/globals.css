@@ -96,15 +96,26 @@ body {
   gap: 0.25rem;
 }
 
-.views button {
-  width: 100%;
-  text-align: left;
-  padding: 0.4rem 0.6rem;
+.views {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.views a {
+  display: block;
+  padding: 0.35rem 0.5rem;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--bg);
   color: var(--text);
-  font: inherit;
+  text-decoration: none;
+  text-align: center;
+}
+
+.views a[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .empty {
@@ -124,6 +135,7 @@ body {
 
 .properties dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 960px) {
@@ -289,4 +301,194 @@ body {
 .form-error {
   color: #a3261d;
   margin: 0.25rem 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+/* Queue */
+.pane--queue {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ticket-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ticket-row {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ticket-row:hover,
+.ticket-row:focus-visible {
+  background: var(--bg);
+}
+
+.ticket-row--selected {
+  border-color: var(--accent);
+  background: #eef3fb;
+}
+
+.ticket-row__top {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+}
+
+.ticket-row__number {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-row__age {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.ticket-row__subject {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-row__customer {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.status,
+.priority {
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.status--new { color: #1f5fbf; }
+.status--open { color: #9a4d00; }
+.status--pending_customer,
+.status--on_hold { color: #5b6676; }
+.status--solved,
+.status--closed { color: #1d6b3a; }
+.priority--high { color: #9a4d00; }
+.priority--urgent { color: #a3261d; font-weight: 600; }
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.pager a,
+.segmented a {
+  color: var(--accent);
+}
+
+/* Conversation */
+.pane--wide {
+  min-width: 0;
+}
+
+.conversation__number {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.segmented {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.segmented a[aria-current="true"] {
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.message {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+}
+
+.message--agent.message--public {
+  background: #f3f7fd;
+}
+
+/* Internal notes must never be mistaken for something the customer sees. */
+.message--internal {
+  background: #fff8e1;
+  border: 1px dashed #b58100;
+}
+
+.message__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+
+.message__audience {
+  font-weight: 600;
+}
+
+.message--internal .message__audience {
+  color: #7a5600;
+}
+
+.message__author {
+  color: var(--text);
+}
+
+.message__body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message__formatted {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.message__formatted iframe {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  margin-top: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
 }

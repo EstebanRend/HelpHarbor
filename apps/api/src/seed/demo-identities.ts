@@ -10,6 +10,7 @@ import { Collections, type MembershipDoc, type TenantDoc, type UserDoc } from ".
 export const DEMO_TENANTS = [
   { _id: "6741a0000000000000000001", slug: "acme-cloud", name: "Acme Cloud", timezone: "Europe/Madrid" },
   { _id: "6741a0000000000000000002", slug: "globex-hosting", name: "Globex Hosting", timezone: "America/Bogota" },
+  { _id: "6741a0000000000000000003", slug: "tidewater-telecom", name: "Tidewater Telecom", timezone: "America/New_York" },
 ] as const;
 
 type DemoTenantSlug = (typeof DEMO_TENANTS)[number]["slug"];
@@ -36,6 +37,10 @@ export const DEMO_USERS: ReadonlyArray<{
   { _id: "6741a0000000000000000201", email: "grace.admin@globex-hosting.example", displayName: "Grace Okafor", memberships: [{ tenant: "globex-hosting", role: "admin" }] },
   { _id: "6741a0000000000000000202", email: "hugo.lead@globex-hosting.example", displayName: "Hugo Brandt", memberships: [{ tenant: "globex-hosting", role: "lead" }] },
   { _id: "6741a0000000000000000203", email: "tomas.agent@globex-hosting.example", displayName: "Tomás Vidal", memberships: [{ tenant: "globex-hosting", role: "agent" }] },
+  { _id: "6741a0000000000000000301", email: "rosa.admin@tidewater-telecom.example", displayName: "Rosa Mendes", memberships: [{ tenant: "tidewater-telecom", role: "admin" }] },
+  { _id: "6741a0000000000000000302", email: "omar.lead@tidewater-telecom.example", displayName: "Omar Haddad", memberships: [{ tenant: "tidewater-telecom", role: "lead" }] },
+  { _id: "6741a0000000000000000303", email: "kenji.agent@tidewater-telecom.example", displayName: "Kenji Watanabe", memberships: [{ tenant: "tidewater-telecom", role: "agent" }] },
+  { _id: "6741a0000000000000000304", email: "lena.agent@tidewater-telecom.example", displayName: "Lena Fischer", memberships: [{ tenant: "tidewater-telecom", role: "agent" }] },
 ];
 
 const WEAK_PREFIXES = ["change-me", "changeme", "password"];

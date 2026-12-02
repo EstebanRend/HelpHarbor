@@ -35,7 +35,11 @@ export function WorkspaceSwitcher({ memberships, activeSlug, csrfToken }: Props)
       setError("Could not switch workspace.");
       return;
     }
-    startTransition(() => router.refresh());
+    // Ticket ids and queue cursors in the URL belong to the old workspace; drop them.
+    startTransition(() => {
+      router.replace(window.location.pathname);
+      router.refresh();
+    });
   }
 
   return (

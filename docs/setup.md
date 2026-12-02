@@ -75,19 +75,28 @@ Invalid API configuration:
 pnpm seed
 ```
 
-`pnpm seed` builds the API, creates collections, validators and indexes, and upserts two synthetic workspaces:
+`pnpm seed` builds the API, creates collections, validators and indexes, and upserts three synthetic workspaces with their staff and 400 synthetic tickets:
 
 | Workspace | Time zone | Admin | Lead | Agents |
 |---|---|---|---|---|
 | Acme Cloud (`acme-cloud`) | Europe/Madrid | `marta.admin@acme-cloud.example` | `luis.lead@acme-cloud.example` | `ana.agent@acme-cloud.example`, `pedro.agent@acme-cloud.example` |
 | Globex Hosting (`globex-hosting`) | America/Bogota | `grace.admin@globex-hosting.example` | `hugo.lead@globex-hosting.example` | `tomas.agent@globex-hosting.example`, `ana.agent@acme-cloud.example` |
+| Tidewater Telecom (`tidewater-telecom`) | America/New_York | `rosa.admin@tidewater-telecom.example` | `omar.lead@tidewater-telecom.example` | `kenji.agent@tidewater-telecom.example`, `lena.agent@tidewater-telecom.example` |
 
 - Ana is an agent in both workspaces, so the workspace switcher has something to switch.
 - All companies, people and addresses are fictional and use the reserved `.example` domain; no real data is ever loaded.
 - Ids are fixed, so re-running the seed changes nothing. A password is only re-hashed when `SEED_DEMO_PASSWORD` changes.
 - The seed refuses an empty, short or placeholder password; the password lives only in your `.env`.
 
-Tickets are not seeded yet; they arrive with inbound ingestion in week 3.
+### Synthetic tickets
+
+The seed also writes 400 tickets (Acme Cloud 180, Globex Hosting 140, Tidewater Telecom 80) with about 1,100 messages, 160 customers and their ticket events (`apps/api/src/seed/synthetic-tickets.ts`):
+
+- Every status, priority and queue view has tickets; conversations mix customer mail, public agent replies and internal notes, and about a third of the customer mail is HTML. A few emails carry a script, a tracking image, a `javascript:` link and a style block, stored only after the same sanitizer the webhook uses.
+- The data is a pure function of fixed inputs: ids, reply tokens, names, texts and dates come from SHA-256 of the workspace slug and ticket number, and all activity lies in the 60 days before 2026-11-30 17:00 UTC. Nothing depends on the clock or `Math.random()`.
+- Re-running the seed reports `0 inserted, 0 updated` and the same digest. The seed reads the documents back after writing and fails if their digest differs from the generated one; a synthetic document edited by hand is put back.
+- The ticket counter of each workspace is raised to at least the highest synthetic number, so mail received later continues at #181, #141 and #81.
+- The seed refuses to run when a workspace already has tickets or customers it did not create with the same numbers or emails, so it never overwrites real conversations. Seed a fresh database instead.
 
 ## End-to-end tests
 
@@ -100,6 +109,8 @@ pnpm --filter @helpharbor/e2e exec playwright install chromium   # once
 SEED_DEMO_PASSWORD=<same as .env> pnpm e2e
 ```
 
+The queue tests read the synthetic tickets; the inbound tests sign webhook calls with `INBOUND_WEBHOOK_SECRET` (a fixed test value unless you set one) and post them straight to the API, so an API that Playwright reuses must run with the same secret.
+
 Playwright starts the API (`apps/api/dist`) on port 4000 and `next start` on port 3000, or reuses servers already running there. To use other ports, set `E2E_API_PORT`/`E2E_WEB_PORT` and build the web app with the matching `API_BASE_URL`, because the `/api/*` rewrite is fixed at build time. A failed run leaves traces in `apps/e2e/test-results`.
 
 ## Continuous integration
@@ -107,7 +118,7 @@ Playwright starts the API (`apps/api/dist`) on port 4000 and `next start` on por
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
 
 - **checks**: `pnpm install --frozen-lockfile`, then lint, typecheck, tests and build, with the pnpm store cached between runs. The API tests start a throwaway `mongod` through `mongodb-memory-server` (downloaded once and cached), so auth and tenancy run against a real MongoDB without Docker
-- **e2e**: starts MongoDB with `./scripts/dev.sh infra`, builds, seeds with a throwaway password and runs the Playwright suite; the report and traces are uploaded when it fails
+- **e2e**: starts MongoDB with `./scripts/dev.sh infra`, builds, seeds with a throwaway password and runs the Playwright suite (sign-in, forbidden access, queue and conversation, inbound mail through the UI); the report and traces are uploaded when it fails
 - **infrastructure**: starts the Compose stack on a clean runner with `./scripts/dev.sh infra` and verifies a MongoDB transaction
 
 All jobs start from a fresh checkout, so a green run also confirms that a clean clone builds.
