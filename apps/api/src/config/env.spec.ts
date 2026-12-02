@@ -13,6 +13,9 @@ describe("loadConfig", () => {
       API_PORT: 4000,
       WEB_ORIGIN: "http://localhost:3000",
       APP_VERSION: "0.0.0",
+      SESSION_IDLE_MINUTES: 480,
+      SESSION_ABSOLUTE_HOURS: 168,
+      COOKIE_SECURE: false,
     });
   });
 
@@ -40,5 +43,32 @@ describe("loadConfig", () => {
   it("accepts a mongodb+srv URI for managed clusters", () => {
     const uri = "mongodb+srv://cluster0.example.net/helpharbor";
     expect(loadConfig({ ...valid, MONGODB_URI: uri }).MONGODB_URI).toBe(uri);
+  });
+
+  it("marks the session cookie Secure in production unless overridden", () => {
+    expect(loadConfig({ ...valid, NODE_ENV: "production" }).COOKIE_SECURE).toBe(true);
+    expect(loadConfig({ ...valid, NODE_ENV: "production", COOKIE_SECURE: "false" }).COOKIE_SECURE).toBe(false);
+    expect(loadConfig({ ...valid, COOKIE_SECURE: "true" }).COOKIE_SECURE).toBe(true);
+  });
+
+  it("rejects ambiguous cookie flags and too-short session lifetimes", () => {
+    expect(() => loadConfig({ ...valid, COOKIE_SECURE: "yes" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, SESSION_IDLE_MINUTES: "1" })).toThrow(ConfigValidationError);
+  });
+
+  it("leaves the inbound webhook disabled unless a long enough secret is set", () => {
+    expect(loadConfig(valid).INBOUND_WEBHOOK_SECRET).toBeUndefined();
+    expect(loadConfig({ ...valid, INBOUND_WEBHOOK_SECRET: "" }).INBOUND_WEBHOOK_SECRET).toBeUndefined();
+    expect(() => loadConfig({ ...valid, INBOUND_WEBHOOK_SECRET: "short" })).toThrow(/at least 32 characters/);
+    const secret = "a".repeat(32);
+    expect(loadConfig({ ...valid, INBOUND_WEBHOOK_SECRET: secret }).INBOUND_WEBHOOK_SECRET).toBe(secret);
+  });
+
+  it("normalizes the inbound domain and bounds the signature tolerance", () => {
+    const config = loadConfig({ ...valid, INBOUND_EMAIL_DOMAIN: " Mail.Example.TEST " });
+    expect(config.INBOUND_EMAIL_DOMAIN).toBe("mail.example.test");
+    expect(config.INBOUND_SIGNATURE_TOLERANCE_SECONDS).toBe(300);
+    expect(() => loadConfig({ ...valid, INBOUND_EMAIL_DOMAIN: "localhost" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, INBOUND_SIGNATURE_TOLERANCE_SECONDS: "5" })).toThrow(ConfigValidationError);
   });
 });

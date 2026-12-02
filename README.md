@@ -101,7 +101,7 @@ helpharbor/
 | Week | Focus | Status |
 |---|---|---|
 | Week 1 | **Product definition & workspace bootstrap** — Add product charter, ADR 0001 and Next.js workspace shell, bootstrap NestJS API, Compose stack and shared contracts | ✅ Done |
-| Week 2 | **Tenancy, auth & ticket ingestion** — Add tenants, session login and tenant-scoped guards, add tickets, messages and signed idempotent inbound webhook, add ticket queue and conversation view with synthetic seed | Planned |
+| Week 2 | **Tenancy, auth & ticket ingestion** — Add tenants, session login and tenant-scoped guards, add tickets, messages and signed idempotent inbound webhook, add ticket queue and conversation view with synthetic seed | ✅ Done |
 | Week 3 | **Replies, audit & SLA engine** — Add replies, notes, status machine and audited assignment, add macros and cover reply conflicts and invalid transitions, add pure business-hours SLA engine with golden fixtures, add SLA badges, calendar editor and breach-check job | Planned |
 | Week 4 | **Realtime presence & collision detection** — Add authenticated Socket.IO gateway with Redis presence, add outbox relay, live queue and replying banner | Planned |
 | Week 5 | **Knowledge base, triage suggestions & staging** — Add versioned articles, editor and triage suggestion job, add triage suggestion review with failure-case tests, add retries, dead-letter queue, status API and structured logs, provision staging environment with runbook | Planned |
@@ -122,4 +122,6 @@ This creates `.env` from `.env.example`, installs dependencies, starts MongoDB (
 - agent console: http://localhost:3000
 - API health: http://localhost:4000/api/v1/health
 
-Run the same checks as CI with `./scripts/dev.sh check` (lint, typecheck, unit tests, build). Environment variables, the planned seed data and troubleshooting are described in [docs/setup.md](docs/setup.md).
+To sign in, set `SEED_DEMO_PASSWORD` in `.env` (12+ characters) and run `pnpm seed`. It creates three fictional workspaces, Acme Cloud, Globex Hosting and Tidewater Telecom, each with an admin, a lead and two agents, and 400 deterministic synthetic tickets to work through; for example `marta.admin@acme-cloud.example` (admin) or `ana.agent@acme-cloud.example` (agent in two workspaces).
+
+Run the same checks as CI with `./scripts/dev.sh check` (lint, typecheck, tests, build). Environment variables, seed data and troubleshooting are described in [docs/setup.md](docs/setup.md); sessions, CSRF, guards and tenant scoping in [docs/auth-and-tenancy.md](docs/auth-and-tenancy.md); the signed inbound email webhook, threading and the ticket API in [docs/tickets-and-inbound.md](docs/tickets-and-inbound.md).
