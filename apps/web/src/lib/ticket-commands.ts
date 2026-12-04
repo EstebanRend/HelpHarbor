@@ -2,10 +2,13 @@ import {
   CSRF_HEADER_NAME,
   ErrorEnvelopeSchema,
   IDEMPOTENCY_KEY_HEADER,
+  MacroRenderSchema,
   TicketDetailSchema,
   TicketPrioritySchema,
   TicketReplyResultSchema,
   VersionConflictLatestSchema,
+  type MacroRender,
+  type MessageKind,
   type TicketDetail,
   type TicketPriority,
   type TicketReplyInput,
@@ -97,6 +100,51 @@ export function sendReply(
   );
 }
 
+/** Fills a macro in for this ticket on the server; nothing is sent. */
+export async function renderMacro(
+  ticketId: string,
+  macroId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<CommandResult<MacroRender>> {
+  let response: Response;
+  try {
+    response = await fetchImpl(
+      `/api/v1/tickets/${encodeURIComponent(ticketId)}/macros/${encodeURIComponent(macroId)}/render`,
+      { credentials: "same-origin", headers: { accept: "application/json" }, cache: "no-store" },
+    );
+  } catch {
+    return { state: "failed", status: 0, code: "network_error" };
+  }
+  const json: unknown = await response.json().catch(() => null);
+  if (response.ok) {
+    const parsed = MacroRenderSchema.safeParse(json);
+    return parsed.success ? { state: "ok", data: parsed.data } : { state: "failed", status: response.status, code: "unexpected_payload" };
+  }
+  if (response.status === 401) return { state: "unauthenticated" };
+  return { state: "failed", status: response.status, code: ErrorEnvelopeSchema.safeParse(json).data?.error.code ?? "request_failed" };
+}
+
+export interface ComposerDraft {
+  kind: MessageKind;
+  text: string;
+  statusAfter: TicketStatus | "";
+}
+
+/**
+ * Puts a rendered macro into the draft: an empty draft takes the macro text,
+ * otherwise it is added below what the agent already wrote. The macro's kind
+ * and status are taken only when the ticket can move there now.
+ */
+export function applyMacro(draft: ComposerDraft, macro: MacroRender): { draft: ComposerDraft; note: string | null } {
+  const text = draft.text.trim() === "" ? macro.bodyText : `${draft.text.replace(/\s+$/u, "")}\n\n${macro.bodyText}`;
+  const statusAfter = macro.statusAfter !== null && macro.statusAfterAllowed ? macro.statusAfter : draft.statusAfter;
+  const note =
+    macro.statusAfter !== null && !macro.statusAfterAllowed
+      ? `The macro would set the status to ${STATUS_LABELS[macro.statusAfter]}, which this ticket can't move to now; the status was left as it was.`
+      : null;
+  return { draft: { kind: macro.kind, text, statusAfter }, note };
+}
+
 export function updateTicket(
   ticketId: string,
   version: number,
@@ -146,6 +194,8 @@ export function commandErrorMessage(code: string): string {
       return "Write a message before sending.";
     case "not_found":
       return "This ticket no longer exists in the current workspace.";
+    case "rendered_macro_too_long":
+      return "Filled in for this ticket the macro is too long to send. Shorten the macro or write the reply yourself.";
     case "network_error":
       return "Can't reach HelpHarbor. Your text is kept; try again.";
     default:

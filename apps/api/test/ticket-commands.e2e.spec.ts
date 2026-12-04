@@ -8,8 +8,10 @@ import {
   INBOUND_SIGNATURE_HEADER,
   InboundEmailResultSchema,
   SessionResponseSchema,
+  TICKET_STATUS_TRANSITIONS,
   TicketDetailSchema,
   TicketReplyResultSchema,
+  TicketStatusSchema,
   TicketTimelineResponseSchema,
   VersionConflictLatestSchema,
   type InboundEmailInput,
@@ -431,6 +433,123 @@ describe("ticket replies, notes, status and assignment (MongoDB replica set)", (
       const { assignees } = AssigneeListResponseSchema.parse(res.body);
       expect(assignees.map((a) => a.displayName)).toEqual(["Ana Gómez", "Luis Ortega", "Marta Ruiz", "Pedro Lara"]);
       expect(JSON.stringify(res.body)).not.toContain("@");
+    });
+  });
+
+  describe("conflicts and refused changes", () => {
+    /** Everything a refused command must leave untouched. */
+    async function trace(id: string) {
+      const ticketId = new ObjectId(id);
+      const doc = await ticketDoc(id);
+      return {
+        version: doc?.version,
+        status: doc?.status,
+        messages: await count(Collections.messages, { ticketId }),
+        events: await count(Collections.ticketEvents, { ticketId }),
+        outbox: await count(Collections.outboxEvents, { aggregateId: ticketId }),
+      };
+    }
+
+    it("stores exactly one of several replies sent at once against the same version", async () => {
+      const id = await newTicket();
+      const staff = await Promise.all(["ana", "pedro", "luis", "marta"].map((p) => signIn(p)));
+      const { etag } = await load(staff[0]!, id);
+
+      const results = await Promise.all(
+        staff.map((s, i) => reply(s, id, etag, { kind: i % 2 ? "internal" : "public", bodyText: `Reply number ${i}` })),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409, 409]);
+      for (const loser of results.filter((r) => r.status === 409)) {
+        expect(errorCode(loser.body)).toBe("version_conflict");
+        const latest = VersionConflictLatestSchema.parse((loser.body as { latest: unknown }).latest);
+        expect(latest.ticket.version).toBe(2);
+        expect(latest.messages).toHaveLength(2);
+      }
+      const winner = TicketReplyResultSchema.parse(results.find((r) => r.status === 201)!.body);
+      const after = await trace(id);
+      expect(after).toMatchObject({ version: 2, messages: 2 });
+      // Exactly the winner's history: its message event, plus new → open if it was public.
+      const opened = winner.message.kind === "public" ? 1 : 0;
+      expect(after.events).toBe(2 + 1 + opened);
+      expect(after.outbox).toBe(2 + 2);
+    });
+
+    it("lets one of a racing property change and reply win; the other learns what changed", async () => {
+      const id = await newTicket();
+      const ana = await signIn("ana");
+      const luis = await signIn("luis");
+      const { etag } = await load(ana, id);
+
+      const [patched, replied] = await Promise.all([
+        patch(luis, id, etag, { priority: "urgent", status: "on_hold" }),
+        reply(ana, id, etag, { kind: "public", bodyText: "On it." }),
+      ]);
+      const statuses = [patched.status, replied.status];
+      expect(statuses.filter((s) => s === 409)).toHaveLength(1);
+      expect(statuses.filter((s) => s === 200 || s === 201)).toHaveLength(1);
+      expect(errorCode((patched.status === 409 ? patched : replied).body)).toBe("version_conflict");
+
+      const doc = await ticketDoc(id);
+      expect(doc?.version).toBe(2);
+      if (patched.status === 200) {
+        expect(doc).toMatchObject({ priority: "urgent", status: "on_hold", messageCount: 1 });
+      } else {
+        expect(doc).toMatchObject({ priority: "normal", status: "open", messageCount: 2 });
+      }
+    });
+
+    it("answers every status pair by the machine, and a refused move leaves no trace", async () => {
+      const id = await newTicket();
+      const luis = await signIn("luis");
+      const ticketId = new ObjectId(id);
+      const solvedAt = new Date(Date.now() - 60_000);
+
+      for (const from of TicketStatusSchema.options.filter((s) => s !== "closed")) {
+        for (const to of TicketStatusSchema.options.filter((s) => s !== from)) {
+          await db
+            .collection(Collections.tickets)
+            .updateOne({ _id: ticketId }, { $set: { status: from, solvedAt: from === "solved" ? solvedAt : null } });
+          const { etag, detail } = await load(luis, id);
+          const allowed = TICKET_STATUS_TRANSITIONS[from].includes(to);
+          expect(detail.allowedStatuses.includes(to)).toBe(allowed);
+
+          const before = await trace(id);
+          const res = await patch(luis, id, etag, { status: to });
+          if (allowed) {
+            expect([`${from}→${to}`, res.status]).toEqual([`${from}→${to}`, 200]);
+            expect(await trace(id)).toMatchObject({ version: before.version! + 1, status: to, events: before.events + 1 });
+          } else {
+            expect([`${from}→${to}`, res.status, errorCode(res.body)]).toEqual([`${from}→${to}`, 409, "invalid_transition"]);
+            expect(await trace(id)).toEqual(before);
+          }
+        }
+      }
+    });
+
+    it("refuses every write to a closed ticket without storing anything, even a retried key", async () => {
+      const id = await newTicket();
+      const luis = await signIn("luis");
+      let { etag } = await load(luis, id);
+      for (const status of ["solved", "closed"] as const) {
+        etag = String((await patch(luis, id, etag, { status })).headers.etag);
+      }
+      const before = await trace(id);
+      const key = nextKey();
+      const attempts = [
+        reply(luis, id, etag, { kind: "public", bodyText: "One more thing" }, key),
+        reply(luis, id, etag, { kind: "public", bodyText: "One more thing" }, key),
+        reply(luis, id, etag, { kind: "public", bodyText: "Reopening", statusAfter: "open" }),
+        reply(luis, id, etag, { kind: "internal", bodyText: "Note after close" }),
+        patch(luis, id, etag, { status: "open" }),
+        patch(luis, id, etag, { priority: "low", assigneeId: luis.userId }),
+      ];
+      for (const res of await Promise.all(attempts)) {
+        expect([res.status, errorCode(res.body)]).toEqual([409, "ticket_closed"]);
+      }
+      // A stale version on a closed ticket still says "closed", the reason that matters.
+      const stale = await reply(luis, id, `"${id}.1"`, { kind: "internal", bodyText: "Old tab" });
+      expect([stale.status, errorCode(stale.body)]).toEqual([409, "ticket_closed"]);
+      expect(await trace(id)).toEqual(before);
     });
   });
 });

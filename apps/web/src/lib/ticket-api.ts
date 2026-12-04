@@ -1,10 +1,12 @@
 import {
   AssigneeListResponseSchema,
+  MacroListResponseSchema,
   MessageListResponseSchema,
   TicketDetailSchema,
   TicketListResponseSchema,
   TicketTimelineResponseSchema,
   type AssigneeListResponse,
+  type MacroListResponse,
   type MessageListResponse,
   type TicketDetail,
   type TicketListResponse,
@@ -62,4 +64,9 @@ export function loadTimeline(get: ApiGet, id: string): Promise<ApiRead<TicketTim
 
 export function loadAssignees(get: ApiGet): Promise<ApiRead<AssigneeListResponse>> {
   return read(get, "/api/v1/tenant/assignees", AssigneeListResponseSchema);
+}
+
+/** The workspace's shared macros, for the composer's picker. */
+export function loadMacros(get: ApiGet): Promise<ApiRead<MacroListResponse>> {
+  return read(get, "/api/v1/macros", MacroListResponseSchema);
 }

@@ -1,10 +1,12 @@
-import type { TicketDetail, TicketMessage, TicketTimelineEntry } from "@helpharbor/contracts";
+import type { MacroRender, TicketDetail, TicketMessage, TicketTimelineEntry } from "@helpharbor/contracts";
 import { describe, expect, it } from "vitest";
 import {
+  applyMacro,
   changedFields,
   conflictMessage,
   describeTimelineEntry,
   newIdempotencyKey,
+  renderMacro,
   sendReply,
   ticketEtag,
   updateTicket,
@@ -152,5 +154,58 @@ describe("describeTimelineEntry", () => {
     expect(describeTimelineEntry(entry({ type: "message.sent" }), names, ME)).toBe("sent a public reply");
     expect(describeTimelineEntry(entry({ type: "note.added" }), names, ME)).toBe("added an internal note");
     expect(describeTimelineEntry(entry({ type: "message.received" }), names, ME)).toBe("wrote in by email");
+  });
+});
+
+describe("macros in the composer", () => {
+  const MACRO = "6741b0000000001000000001";
+  const rendered: MacroRender = {
+    macroId: MACRO,
+    macroVersion: 2,
+    kind: "public",
+    bodyText: "Hi Dana,\n\nYou can download invoices under Billing.",
+    statusAfter: "pending_customer",
+    statusAfterAllowed: true,
+  };
+
+  it("asks the server to fill the macro in for this ticket, without caching", async () => {
+    let seen: { url: string; init?: RequestInit } | null = null;
+    const fake = (async (url: string, init?: RequestInit) => {
+      seen = { url, init };
+      return new Response(JSON.stringify(rendered), { status: 200 });
+    }) as typeof fetch;
+    expect(await renderMacro(ID, MACRO, fake)).toEqual({ state: "ok", data: rendered });
+    expect(seen!.url).toBe(`/api/v1/tickets/${ID}/macros/${MACRO}/render`);
+    expect(seen!.init?.cache).toBe("no-store");
+    expect(seen!.init?.method).toBeUndefined();
+  });
+
+  it("reports refusals by code", async () => {
+    const refuse = (status: number, code: string) =>
+      (async () => new Response(JSON.stringify({ error: { code, message: "no" } }), { status })) as unknown as typeof fetch;
+    expect(await renderMacro(ID, MACRO, refuse(409, "ticket_closed"))).toEqual({ state: "failed", status: 409, code: "ticket_closed" });
+    expect(await renderMacro(ID, MACRO, refuse(404, "not_found"))).toEqual({ state: "failed", status: 404, code: "not_found" });
+    expect(await renderMacro(ID, MACRO, refuse(401, "unauthenticated"))).toEqual({ state: "unauthenticated" });
+    const offline = (async () => {
+      throw new TypeError("offline");
+    }) as unknown as typeof fetch;
+    expect(await renderMacro(ID, MACRO, offline)).toEqual({ state: "failed", status: 0, code: "network_error" });
+  });
+
+  it("fills an empty draft and takes the macro's kind and status", () => {
+    const { draft, note } = applyMacro({ kind: "internal", text: "  ", statusAfter: "" }, rendered);
+    expect(draft).toEqual({ kind: "public", text: rendered.bodyText, statusAfter: "pending_customer" });
+    expect(note).toBeNull();
+  });
+
+  it("adds the macro below what the agent already wrote", () => {
+    const { draft } = applyMacro({ kind: "public", text: "Thanks for waiting.\n\n", statusAfter: "solved" }, { ...rendered, statusAfter: null });
+    expect(draft).toEqual({ kind: "public", text: `Thanks for waiting.\n\n${rendered.bodyText}`, statusAfter: "solved" });
+  });
+
+  it("leaves the status alone, and says so, when the ticket can't move to the macro's status", () => {
+    const { draft, note } = applyMacro({ kind: "public", text: "", statusAfter: "on_hold" }, { ...rendered, statusAfterAllowed: false });
+    expect(draft.statusAfter).toBe("on_hold");
+    expect(note).toContain("Pending customer");
   });
 });

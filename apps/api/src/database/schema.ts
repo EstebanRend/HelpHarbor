@@ -1,4 +1,7 @@
 import {
+  MACRO_BODY_MAX,
+  MACRO_NAME_MAX,
+  MACRO_VARIABLE_NAMES,
   MessageAuthorTypeSchema,
   MessageKindSchema,
   RoleSchema,
@@ -255,6 +258,32 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       // Read by the relay across tenants: oldest unpublished events first.
       { key: { publishedAt: 1, createdAt: 1, _id: 1 }, name: "publish_queue" },
     ],
+  },
+  [Collections.macros]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "name", "nameKey", "bodyText", "kind", "statusAfter", "variables", "version",
+          "createdBy", "updatedBy", "createdAt", "updatedAt",
+        ],
+        properties: {
+          tenantId: objectId,
+          name: { bsonType: "string", minLength: 1, maxLength: MACRO_NAME_MAX },
+          nameKey: { bsonType: "string", minLength: 1, maxLength: MACRO_NAME_MAX },
+          bodyText: { bsonType: "string", minLength: 1, maxLength: MACRO_BODY_MAX },
+          kind: { enum: [...MessageKindSchema.options] },
+          statusAfter: { enum: [...TicketStatusSchema.options.filter((s) => s !== "new"), null] },
+          variables: { bsonType: "array", items: { enum: [...MACRO_VARIABLE_NAMES] } },
+          version: { bsonType: ["int", "long"], minimum: 1 },
+          createdBy: nullableObjectId,
+          updatedBy: nullableObjectId,
+          createdAt: date,
+          updatedAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, nameKey: 1 }, name: "tenant_name_unique", unique: true }],
   },
 };
 

@@ -559,6 +559,28 @@ body {
   margin-left: auto;
 }
 
+.composer__macro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.composer__macro select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.composer__macro button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
 .composer button:disabled,
 .properties-form button:disabled {
   opacity: 0.7;

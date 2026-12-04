@@ -10,7 +10,7 @@ import { fetchApiStatus } from "@/lib/api-status";
 import { loginUrl } from "@/lib/return-to";
 import { apiBaseUrl, apiGet, requireSession } from "@/lib/server-session";
 import { hasPermission } from "@helpharbor/contracts";
-import { loadAssignees, loadMessages, loadQueue, loadTicket, loadTimeline } from "@/lib/ticket-api";
+import { loadAssignees, loadMacros, loadMessages, loadQueue, loadTicket, loadTimeline } from "@/lib/ticket-api";
 import { consoleHref, formatDateTime, parseConsoleState } from "@/lib/tickets";
 
 // Session, queue and API status are read on every request, never at build time.
@@ -42,15 +42,17 @@ export default async function ConsolePage({ searchParams }: Props) {
     );
   }
 
-  const [api, queue, ticket, messages, timeline, assignees] = await Promise.all([
+  const canReply = hasPermission(active.role, "tickets:reply");
+  const [api, queue, ticket, messages, timeline, assignees, macros] = await Promise.all([
     fetchApiStatus(apiBaseUrl()),
     loadQueue(apiGet, state.view, state.cursor),
     state.ticket ? loadTicket(apiGet, state.ticket) : Promise.resolve(null),
     state.ticket ? loadMessages(apiGet, state.ticket, state.messages) : Promise.resolve(null),
     state.ticket ? loadTimeline(apiGet, state.ticket) : Promise.resolve(null),
     state.ticket ? loadAssignees(apiGet) : Promise.resolve(null),
+    state.ticket && canReply ? loadMacros(apiGet) : Promise.resolve(null),
   ]);
-  if ([queue, ticket, messages, timeline, assignees].some((read) => read?.state === "unauthenticated")) {
+  if ([queue, ticket, messages, timeline, assignees, macros].some((read) => read?.state === "unauthenticated")) {
     redirect(loginUrl(here, true));
   }
 
@@ -58,7 +60,8 @@ export default async function ConsolePage({ searchParams }: Props) {
   const detail = ticket?.state === "ok" ? ticket.data : null;
   const team = assignees?.state === "ok" ? assignees.data.assignees : [];
   const names = new Map(team.map((a) => [a.userId, a.displayName]));
-  const canReply = hasPermission(active.role, "tickets:reply");
+  const macroOptions =
+    macros?.state === "ok" ? macros.data.macros.map((m) => ({ id: m.id, name: m.name, kind: m.kind })) : [];
 
   return (
     <div className="console">
@@ -86,6 +89,7 @@ export default async function ConsolePage({ searchParams }: Props) {
                 status={detail.status}
                 allowedStatuses={detail.allowedStatuses}
                 csrfToken={session.csrfToken}
+                macros={macroOptions}
               />
             ) : null
           }

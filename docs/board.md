@@ -54,8 +54,8 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Status machine with reopen window (`TICKET_REOPEN_WINDOW_DAYS`) and closed immutability
 - [x] Assignment and priority changes with append-only audit events
 - [x] Reply composer, properties panel and ticket timeline
-- [ ] Concurrent-reply, invalid-transition and closed-ticket tests; lifecycle and macro docs
-- [ ] Macros with server-side variable rendering; reply E2E test
+- [x] Concurrent-reply, invalid-transition and closed-ticket tests; lifecycle and macro docs
+- [x] Macros with server-side variable rendering; reply E2E test
 - [ ] Pure `sla-engine` with golden fixtures; calendar and policy APIs
 
 ## Risks

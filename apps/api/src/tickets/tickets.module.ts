@@ -9,6 +9,6 @@ import { TicketsRepository } from "./tickets.repository";
   imports: [TenantsModule],
   controllers: [TicketsController],
   providers: [TicketStore, TicketsRepository, TicketCommandsService],
-  exports: [TicketStore],
+  exports: [TicketStore, TicketCommandsService],
 })
 export class TicketsModule {}

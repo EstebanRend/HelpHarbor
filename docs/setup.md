@@ -99,6 +99,8 @@ The seed also writes 400 tickets (Acme Cloud 180, Globex Hosting 140, Tidewater 
 - The ticket counter of each workspace is raised to at least the highest synthetic number, so mail received later continues at #181, #141 and #81.
 - The seed refuses to run when a workspace already has tickets or customers it did not create with the same numbers or emails, so it never overwrites real conversations. Seed a fresh database instead.
 
+Each workspace also gets three starter macros (`apps/api/src/seed/demo-macros.ts`): "Invoice download steps", "Escalated to engineering" (internal note) and "Resolved, closing the loop". They are inserted once; later runs report them as unchanged and keep any edits a lead made. See [macros](ticket-lifecycle-and-macros.md#macros).
+
 ## End-to-end tests
 
 Playwright tests in `apps/e2e` drive the built web app and API in Chromium: sign-in, returnTo handling, workspace switching, sign-out, and the forbidden cases (agent on admin pages, foreign workspace, missing CSRF token, foreign origin, anonymous API calls).

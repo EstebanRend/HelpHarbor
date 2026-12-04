@@ -1,4 +1,5 @@
 import type {
+  MacroVariable,
   MessageAuthorType,
   ThreadMatch,
   MessageKind,
@@ -21,6 +22,7 @@ export const Collections = {
   messages: "messages",
   ticketEvents: "ticket_events",
   outboxEvents: "outbox_events",
+  macros: "macros",
 } as const;
 
 export interface TenantDoc {
@@ -169,4 +171,24 @@ export interface OutboxEventDoc {
   payload: Record<string, unknown>;
   createdAt: Date;
   publishedAt: Date | null;
+}
+
+/** Shared reply template of one workspace; rendered on the server for a ticket, never sent by itself. */
+export interface MacroDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  name: string;
+  /** `macroNameKey(name)`; unique per tenant. */
+  nameKey: string;
+  bodyText: string;
+  kind: MessageKind;
+  statusAfter: TicketStatus | null;
+  /** Variables the body uses, from `parseMacroTemplate`. */
+  variables: MacroVariable[];
+  /** Incremented on every edit; the `ETag` and `If-Match` checks use it. */
+  version: number;
+  createdBy: ObjectId | null;
+  updatedBy: ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
 }

@@ -38,6 +38,7 @@ All names and companies are synthetic. The demo tenant is **Acme Cloud**, a smal
 | Read tenant tickets | ✓ | ✓ | ✓ | own only |
 | Public reply / internal note | ✓ | ✓ | ✓ | reply to own ticket |
 | Reassign to others, change priority | ✓ | ✓ | — | — |
+| Create, edit and delete shared macros | ✓ | ✓ | — | — |
 | Edit calendar and SLA policies | ✓ | — | — | — |
 | Create KB drafts | ✓ | ✓ | — | — |
 | Publish KB articles | ✓ | ✓ | — | — |
