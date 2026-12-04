@@ -5,7 +5,7 @@ import {
   type TicketListQuery,
 } from "@helpharbor/contracts";
 import type { Filter, ObjectId } from "mongodb";
-import type { CustomerDoc, MessageDoc, TicketDoc } from "../database/documents";
+import type { CustomerDoc, MessageDoc, TicketDoc, TicketEventDoc } from "../database/documents";
 import { afterPosition, decodeCursor, encodeCursor } from "./cursor";
 import { TicketStore } from "./ticket-store";
 
@@ -47,6 +47,16 @@ export class TicketsRepository {
       .find(filter, { sort: { occurredAt: 1, _id: 1 }, limit: query.limit + 1 })
       .toArray();
     return toPage(rows, query.limit, (last) => encodeCursor(scope, { at: last.occurredAt, id: last._id }));
+  }
+
+  /** The ticket's append-only history, oldest first. */
+  async listEvents(tenantId: ObjectId, ticketId: ObjectId, query: MessageListQuery): Promise<Page<TicketEventDoc>> {
+    const scope = `events:${ticketId.toHexString()}`;
+    const filter: Filter<TicketEventDoc> = { tenantId, ticketId };
+    if (query.cursor) Object.assign(filter, afterPosition("at", decodeCursor(scope, query.cursor), 1));
+
+    const rows = await this.store.events.find(filter, { sort: { at: 1, _id: 1 }, limit: query.limit + 1 }).toArray();
+    return toPage(rows, query.limit, (last) => encodeCursor(scope, { at: last.at, id: last._id }));
   }
 
   async customersById(tenantId: ObjectId, ids: ObjectId[]): Promise<Map<string, CustomerDoc>> {

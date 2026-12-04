@@ -492,3 +492,121 @@ body {
   border-radius: 4px;
   background: #fff;
 }
+
+/* Reply composer, properties form, history */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.composer--internal textarea {
+  background: #fff8e1;
+}
+
+.composer__kind {
+  display: flex;
+  gap: 1rem;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.composer textarea,
+.composer select,
+.properties-form select {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.composer textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.composer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.composer__actions button,
+.properties-form button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.composer__actions button {
+  margin-left: auto;
+}
+
+.composer button:disabled,
+.properties-form button:disabled {
+  opacity: 0.7;
+}
+
+.composer__closed {
+  margin-top: 1rem;
+}
+
+.properties-form {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.properties-form label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.properties-form button {
+  margin-top: 0.5rem;
+}
+
+.pane__subheading {
+  font-size: 0.9375rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.timeline__entry {
+  border-left: 2px solid var(--border);
+  padding-left: 0.5rem;
+}
+
+.timeline__entry--note-added {
+  border-left-color: #c99a00;
+}
+
+.timeline__who {
+  font-weight: 600;
+}

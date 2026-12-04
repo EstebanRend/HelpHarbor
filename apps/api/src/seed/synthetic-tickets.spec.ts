@@ -62,7 +62,7 @@ describe("synthetic tickets", () => {
     for (const ticket of data.tickets) {
       const customer = customers.get(ticket.customerId.toHexString());
       expect(customer).toBeDefined();
-      expect(TicketDetailSchema.safeParse(toTicketDetail(ticket, customer!)).success).toBe(true);
+      expect(TicketDetailSchema.safeParse(toTicketDetail(ticket, customer!, { now: new Date(), reopenWindowDays: 7 })).success).toBe(true);
     }
     for (const message of data.messages) expect(TicketMessageSchema.safeParse(toTicketMessage(message)).success).toBe(true);
   });

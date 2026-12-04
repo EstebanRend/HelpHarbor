@@ -1,10 +1,14 @@
 import {
+  AssigneeListResponseSchema,
   MessageListResponseSchema,
   TicketDetailSchema,
   TicketListResponseSchema,
+  TicketTimelineResponseSchema,
+  type AssigneeListResponse,
   type MessageListResponse,
   type TicketDetail,
   type TicketListResponse,
+  type TicketTimelineResponse,
   type TicketView,
 } from "@helpharbor/contracts";
 
@@ -49,4 +53,13 @@ export function loadTicket(get: ApiGet, id: string): Promise<ApiRead<TicketDetai
 export function loadMessages(get: ApiGet, id: string, cursor?: string): Promise<ApiRead<MessageListResponse>> {
   const query = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
   return read(get, `/api/v1/tickets/${encodeURIComponent(id)}/messages${query}`, MessageListResponseSchema);
+}
+
+/** First page of the ticket's history (up to 200 entries, oldest first). */
+export function loadTimeline(get: ApiGet, id: string): Promise<ApiRead<TicketTimelineResponse>> {
+  return read(get, `/api/v1/tickets/${encodeURIComponent(id)}/events?limit=200`, TicketTimelineResponseSchema);
+}
+
+export function loadAssignees(get: ApiGet): Promise<ApiRead<AssigneeListResponse>> {
+  return read(get, "/api/v1/tenant/assignees", AssigneeListResponseSchema);
 }

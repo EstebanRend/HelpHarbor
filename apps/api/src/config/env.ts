@@ -33,6 +33,8 @@ const EnvSchema = z.object({
     .default("inbound.helpharbor.example"),
   /** Signed requests older or newer than this are refused, which limits replays. */
   INBOUND_SIGNATURE_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  /** Days after a ticket is solved during which staff may reopen it; after that it can only be closed. */
+  TICKET_REOPEN_WINDOW_DAYS: z.coerce.number().int().min(0).max(90).default(7),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;

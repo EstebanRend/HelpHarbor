@@ -3,6 +3,7 @@ import type {
   ThreadMatch,
   MessageKind,
   Role,
+  TicketEventType,
   TicketPriority,
   TicketStatus,
 } from "@helpharbor/contracts";
@@ -97,7 +98,11 @@ export interface TicketDoc {
   replyToken: string;
   followUpOfTicketId: ObjectId | null;
   messageCount: number;
-  /** Incremented on every change; the `ETag` and future `If-Match` checks use it. */
+  /** First public agent reply. Absent on tickets stored before replies existed. */
+  firstRespondedAt?: Date | null;
+  /** Last move to `solved`; the reopen window counts from it. Absent on older tickets. */
+  solvedAt?: Date | null;
+  /** Incremented on every change; the `ETag` and `If-Match` checks use it. */
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -127,11 +132,15 @@ export interface MessageDoc {
   contentHash: string | null;
   /** How an inbound message found its ticket; null for messages written in HelpHarbor. */
   threadMatch: ThreadMatch | null;
+  /** `Idempotency-Key` of the agent command that wrote it; unique per tenant and author. */
+  idempotencyKey?: string | null;
+  /** SHA-256 of the command (ticket, kind, text, status); tells a retry from a reused key. */
+  requestHash?: string | null;
   occurredAt: Date;
   receivedAt: Date;
 }
 
-export type TicketEventType = "ticket.created" | "message.received" | "ticket.status_changed";
+export type { TicketEventType };
 
 export type EventActor =
   | { type: "customer"; id: ObjectId }

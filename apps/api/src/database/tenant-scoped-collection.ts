@@ -9,6 +9,8 @@ import {
   type FindOneAndUpdateOptions,
   type FindOptions,
   type InsertOneOptions,
+  type BulkWriteOptions,
+  type InsertManyResult,
   type InsertOneResult,
   type OptionalUnlessRequiredId,
   type UpdateFilter,
@@ -62,6 +64,14 @@ export class TenantScopedCollection<T extends TenantOwned & Document> {
       throw new MissingTenantScopeError(this.collectionName, "insertOne");
     }
     return options ? this.collection.insertOne(doc, options) : this.collection.insertOne(doc);
+  }
+
+  /** Every document must carry its own `tenantId`; one bad document refuses the whole batch. */
+  insertMany(docs: OptionalUnlessRequiredId<T>[], options?: BulkWriteOptions): Promise<InsertManyResult<T>> {
+    if (docs.some((doc) => !(doc.tenantId instanceof ObjectId))) {
+      throw new MissingTenantScopeError(this.collectionName, "insertMany");
+    }
+    return options ? this.collection.insertMany(docs, options) : this.collection.insertMany(docs);
   }
 
   /**

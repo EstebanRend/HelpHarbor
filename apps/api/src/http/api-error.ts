@@ -12,6 +12,8 @@ export class ApiError extends HttpException {
     readonly code: string,
     message: string,
     readonly details?: ErrorDetail[],
+    /** Extra top-level fields rendered beside `error`, e.g. `latest` on a version conflict. */
+    readonly extra?: Record<string, unknown>,
   ) {
     super({ code, message, details }, status);
   }

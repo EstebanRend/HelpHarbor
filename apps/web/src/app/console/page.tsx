@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { Conversation } from "@/components/conversation";
+import { ReplyComposer } from "@/components/reply-composer";
+import { TicketPropertiesForm } from "@/components/ticket-properties-form";
 import { TicketQueue } from "@/components/ticket-queue";
+import { TicketTimeline } from "@/components/ticket-timeline";
 import { fetchApiStatus } from "@/lib/api-status";
 import { loginUrl } from "@/lib/return-to";
 import { apiBaseUrl, apiGet, requireSession } from "@/lib/server-session";
-import { loadMessages, loadQueue, loadTicket } from "@/lib/ticket-api";
-import { PRIORITY_LABELS, STATUS_LABELS, assigneeLabel, consoleHref, formatDateTime, parseConsoleState } from "@/lib/tickets";
+import { hasPermission } from "@helpharbor/contracts";
+import { loadAssignees, loadMessages, loadQueue, loadTicket, loadTimeline } from "@/lib/ticket-api";
+import { consoleHref, formatDateTime, parseConsoleState } from "@/lib/tickets";
 
 // Session, queue and API status are read on every request, never at build time.
 export const dynamic = "force-dynamic";
@@ -38,16 +42,23 @@ export default async function ConsolePage({ searchParams }: Props) {
     );
   }
 
-  const [api, queue, ticket, messages] = await Promise.all([
+  const [api, queue, ticket, messages, timeline, assignees] = await Promise.all([
     fetchApiStatus(apiBaseUrl()),
     loadQueue(apiGet, state.view, state.cursor),
     state.ticket ? loadTicket(apiGet, state.ticket) : Promise.resolve(null),
     state.ticket ? loadMessages(apiGet, state.ticket, state.messages) : Promise.resolve(null),
+    state.ticket ? loadTimeline(apiGet, state.ticket) : Promise.resolve(null),
+    state.ticket ? loadAssignees(apiGet) : Promise.resolve(null),
   ]);
-  if ([queue, ticket, messages].some((read) => read?.state === "unauthenticated")) redirect(loginUrl(here, true));
+  if ([queue, ticket, messages, timeline, assignees].some((read) => read?.state === "unauthenticated")) {
+    redirect(loginUrl(here, true));
+  }
 
   const timeZone = active.tenant.timezone;
   const detail = ticket?.state === "ok" ? ticket.data : null;
+  const team = assignees?.state === "ok" ? assignees.data.assignees : [];
+  const names = new Map(team.map((a) => [a.userId, a.displayName]));
+  const canReply = hasPermission(active.role, "tickets:reply");
 
   return (
     <div className="console">
@@ -59,20 +70,43 @@ export default async function ConsolePage({ searchParams }: Props) {
 
       <main id="main" className="console__panes">
         <TicketQueue state={state} queue={queue} workspaceName={active.tenant.name} timeZone={timeZone} now={new Date()} />
-        <Conversation state={state} ticket={ticket} messages={messages} timeZone={timeZone} />
+        <Conversation
+          state={state}
+          ticket={ticket}
+          messages={messages}
+          timeZone={timeZone}
+          composer={
+            detail && canReply ? (
+              // Keyed by ticket only: a reload after sending or a conflict keeps the draft.
+              <ReplyComposer
+                key={detail.id}
+                ticketId={detail.id}
+                version={detail.version}
+                messageCount={detail.messageCount}
+                status={detail.status}
+                allowedStatuses={detail.allowedStatuses}
+                csrfToken={session.csrfToken}
+              />
+            ) : null
+          }
+        />
 
         <aside className="pane" aria-labelledby="properties-heading">
           <h2 id="properties-heading">Properties</h2>
           {detail ? (
+            <>
+            {canReply ? (
+              // Keyed by version: after a save or a conflict the form shows the ticket as it is now.
+              <TicketPropertiesForm
+                key={`${detail.id}.${detail.version}`}
+                ticket={detail}
+                assignees={team}
+                currentUserId={session.user.id}
+                canAssignOthers={hasPermission(active.role, "tickets:assign_others")}
+                csrfToken={session.csrfToken}
+              />
+            ) : null}
             <dl className="properties">
-              <dt>Status</dt>
-              <dd>
-                <span className={`status status--${detail.status}`}>{STATUS_LABELS[detail.status]}</span>
-              </dd>
-              <dt>Priority</dt>
-              <dd>{PRIORITY_LABELS[detail.priority]}</dd>
-              <dt>Assignee</dt>
-              <dd>{assigneeLabel(detail.assigneeId, session.user.id)}</dd>
               <dt>Customer</dt>
               <dd>
                 {detail.customer.displayName}
@@ -93,9 +127,14 @@ export default async function ConsolePage({ searchParams }: Props) {
                   </dd>
                 </>
               ) : null}
+              <dt>First response</dt>
+              <dd>{detail.firstRespondedAt ? formatDateTime(detail.firstRespondedAt, timeZone) : <span className="muted">Not yet</span>}</dd>
               <dt>First response due</dt>
               <dd className="muted">SLA policies arrive in a later week</dd>
             </dl>
+            <h3 className="pane__subheading">History</h3>
+            <TicketTimeline timeline={timeline} names={names} currentUserId={session.user.id} timeZone={timeZone} />
+            </>
           ) : (
             <p className="empty">Ticket details appear here.</p>
           )}

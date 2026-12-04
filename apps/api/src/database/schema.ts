@@ -3,6 +3,7 @@ import {
   MessageKindSchema,
   RoleSchema,
   ThreadMatchSchema,
+  TicketEventTypeSchema,
   TicketPrioritySchema,
   TicketStatusSchema,
 } from "@helpharbor/contracts";
@@ -147,6 +148,8 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           replyToken: { bsonType: "string", pattern: "^[a-z2-7]{26}$" },
           followUpOfTicketId: nullableObjectId,
           messageCount: { bsonType: ["int", "long"], minimum: 0 },
+          firstRespondedAt: { bsonType: ["date", "null"] },
+          solvedAt: { bsonType: ["date", "null"] },
           version: { bsonType: ["int", "long"], minimum: 1 },
           createdAt: date,
           updatedAt: date,
@@ -186,6 +189,8 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           threadRefs: { bsonType: "array", items: { bsonType: "string" } },
           contentHash: { bsonType: ["string", "null"] },
           threadMatch: { enum: [...ThreadMatchSchema.options, null] },
+          idempotencyKey: { bsonType: ["string", "null"], minLength: 8, maxLength: 128 },
+          requestHash: { bsonType: ["string", "null"], pattern: "^[a-f0-9]{64}$" },
           occurredAt: date,
           receivedAt: date,
         },
@@ -199,6 +204,13 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         // Agent replies have no external id; only inbound mail is deduplicated.
         partialFilterExpression: { externalMessageId: { $type: "string" } },
       },
+      {
+        // Retried agent replies and notes: one message per author and Idempotency-Key.
+        key: { tenantId: 1, authorUserId: 1, idempotencyKey: 1 },
+        name: "tenant_author_idempotency_unique",
+        unique: true,
+        partialFilterExpression: { idempotencyKey: { $type: "string" } },
+      },
       { key: { tenantId: 1, ticketId: 1, occurredAt: 1, _id: 1 }, name: "tenant_ticket_conversation" },
       { key: { tenantId: 1, threadRefs: 1 }, name: "tenant_thread_refs" },
     ],
@@ -211,7 +223,7 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         properties: {
           tenantId: objectId,
           ticketId: objectId,
-          type: { enum: ["ticket.created", "message.received", "ticket.status_changed"] },
+          type: { enum: [...TicketEventTypeSchema.options] },
           actor: {
             bsonType: "object",
             required: ["type"],

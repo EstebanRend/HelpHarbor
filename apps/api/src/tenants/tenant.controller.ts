@@ -1,6 +1,7 @@
 import { Controller, Get } from "@nestjs/common";
 import {
   ROLE_PERMISSIONS,
+  type AssigneeListResponse,
   type Permission,
   type Role,
   type TenantMembersResponse,
@@ -26,6 +27,16 @@ export class TenantController {
       tenant: toTenantSummary(auth.tenant.doc),
       role: auth.tenant.role,
       permissions: ROLE_PERMISSIONS[auth.tenant.role],
+    };
+  }
+
+  /** Who tickets can be assigned to; names and roles only, so agents can use it too. */
+  @RequirePermission("tickets:read")
+  @Get("assignees")
+  async assignees(@CurrentTenant() auth: TenantAuthContext): Promise<AssigneeListResponse> {
+    const members = await this.tenancy.listMembers(auth.tenant.id);
+    return {
+      assignees: members.map((m) => ({ userId: m.user._id.toHexString(), displayName: m.user.displayName, role: m.role })),
     };
   }
 

@@ -101,6 +101,12 @@ export const TicketDetailSchema = TicketSummarySchema.extend({
   /** Earlier closed ticket this one continues, when a customer wrote back after it was closed. */
   followUpOfTicketId: ObjectIdSchema.nullable(),
   updatedAt: z.iso.datetime(),
+  /** First public agent reply; the first-response SLA target is met at this time. */
+  firstRespondedAt: z.iso.datetime().nullable(),
+  /** When the ticket was last solved; the reopen window counts from here. */
+  solvedAt: z.iso.datetime().nullable(),
+  /** Statuses staff can move the ticket to now (empty once closed). */
+  allowedStatuses: z.array(TicketStatusSchema),
 });
 export type TicketDetail = z.infer<typeof TicketDetailSchema>;
 

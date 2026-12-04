@@ -5,9 +5,9 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 | Week | Theme | Outcome | Status |
 |---|---|---|---|
 | 01 | Product definition & workspace bootstrap | Monorepo runs Next.js, NestJS, a MongoDB replica set and Redis locally; CI green | done |
-| 02 | Tenancy, authentication & roles | Two synthetic tenants with server-enforced isolation and role tests | doing |
-| 03 | Tickets, messages & inbound ingestion | Signed, idempotent webhook creates threaded tickets exactly once | todo |
-| 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | todo |
+| 02 | Tenancy, authentication & roles | Two synthetic tenants with server-enforced isolation and role tests | done |
+| 03 | Tickets, messages & inbound ingestion | Signed, idempotent webhook creates threaded tickets exactly once | done |
+| 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | doing |
 | 05 | SLA policies, macros & breach checks | Calendar editor, policy snapshots, breach events emitted exactly once | todo |
 | 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | todo |
 | 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | todo |
@@ -47,6 +47,16 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Agent queue and conversation view with public/internal separation
 - [x] Duplicate, bad-signature, out-of-order and HTML-sanitization tests through the UI; threading rules and sample payloads
 - [x] 400 deterministic synthetic tickets across three tenants; identical reseed
+
+## Week 04 checklist
+
+- [x] Reply and internal-note commands with idempotency keys and `If-Match`; stale version → 409 with the latest messages
+- [x] Status machine with reopen window (`TICKET_REOPEN_WINDOW_DAYS`) and closed immutability
+- [x] Assignment and priority changes with append-only audit events
+- [x] Reply composer, properties panel and ticket timeline
+- [ ] Concurrent-reply, invalid-transition and closed-ticket tests; lifecycle and macro docs
+- [ ] Macros with server-side variable rendering; reply E2E test
+- [ ] Pure `sla-engine` with golden fixtures; calendar and policy APIs
 
 ## Risks
 
