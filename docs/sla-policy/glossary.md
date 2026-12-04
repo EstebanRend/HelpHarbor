@@ -27,4 +27,4 @@ Calendar Monday–Friday 09:00–18:00 `Europe/Madrid`, first-response target 4 
 - A ticket arrives **Friday 17:30**. 30 business minutes remain on Friday; the other 210 run from Monday 09:00.
 - First response is due **Monday 12:30** local time.
 
-This example becomes a golden fixture when the `sla-engine` package is written (week 4), together with DST weeks and holidays.
+This example is the first golden fixture of the `sla-engine` package, together with DST weeks and holidays; see [Business-hours clock](business-hours-clock.md) for the full rules.

@@ -5,6 +5,10 @@ import {
   MessageAuthorTypeSchema,
   MessageKindSchema,
   RoleSchema,
+  SLA_HOLIDAYS_MAX,
+  SLA_TARGET_MAX_MINUTES,
+  SLA_WEEKDAYS,
+  SLA_WINDOWS_PER_DAY_MAX,
   ThreadMatchSchema,
   TicketEventTypeSchema,
   TicketPrioritySchema,
@@ -22,6 +26,19 @@ const objectId = { bsonType: "objectId" };
 const date = { bsonType: "date" };
 const nullableObjectId = { bsonType: ["objectId", "null"] };
 const plainObject = { bsonType: "object" };
+const positiveInt = { bsonType: ["int", "long"], minimum: 1 };
+const targetMinutes = { bsonType: ["int", "long"], minimum: 1, maximum: SLA_TARGET_MAX_MINUTES };
+const wallTime = { bsonType: "string", pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$" };
+const dayWindows = {
+  bsonType: "array",
+  maxItems: SLA_WINDOWS_PER_DAY_MAX,
+  items: {
+    bsonType: "object",
+    required: ["start", "end"],
+    additionalProperties: false,
+    properties: { start: wallTime, end: wallTime },
+  },
+};
 
 /**
  * Collection-level JSON Schema validators and indexes. Validators are a last
@@ -153,6 +170,23 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           messageCount: { bsonType: ["int", "long"], minimum: 0 },
           firstRespondedAt: { bsonType: ["date", "null"] },
           solvedAt: { bsonType: ["date", "null"] },
+          sla: {
+            bsonType: ["object", "null"],
+            required: [
+              "priority", "policyVersion", "calendarVersion", "firstResponseMins", "resolutionMins",
+              "startedAt", "firstResponseDueAt", "resolutionDueAt",
+            ],
+            properties: {
+              priority: { enum: [...TicketPrioritySchema.options] },
+              policyVersion: positiveInt,
+              calendarVersion: positiveInt,
+              firstResponseMins: targetMinutes,
+              resolutionMins: targetMinutes,
+              startedAt: date,
+              firstResponseDueAt: date,
+              resolutionDueAt: date,
+            },
+          },
           version: { bsonType: ["int", "long"], minimum: 1 },
           createdAt: date,
           updatedAt: date,
@@ -284,6 +318,52 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       },
     },
     indexes: [{ key: { tenantId: 1, nameKey: 1 }, name: "tenant_name_unique", unique: true }],
+  },
+  // Append-only: the API only ever inserts the next version (see SlaService).
+  [Collections.slaCalendars]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["tenantId", "version", "timeZone", "weekly", "holidays", "createdBy", "createdAt"],
+        properties: {
+          tenantId: objectId,
+          version: positiveInt,
+          timeZone: { bsonType: "string", minLength: 1, maxLength: 64 },
+          weekly: {
+            bsonType: "object",
+            required: [...SLA_WEEKDAYS],
+            additionalProperties: false,
+            properties: Object.fromEntries(SLA_WEEKDAYS.map((day) => [day, dayWindows])),
+          },
+          holidays: {
+            bsonType: "array",
+            maxItems: SLA_HOLIDAYS_MAX,
+            items: { bsonType: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          },
+          createdBy: nullableObjectId,
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, version: -1 }, name: "tenant_version_unique", unique: true }],
+  },
+  [Collections.slaPolicies]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["tenantId", "priority", "version", "firstResponseMins", "resolutionMins", "createdBy", "createdAt"],
+        properties: {
+          tenantId: objectId,
+          priority: { enum: [...TicketPrioritySchema.options] },
+          version: positiveInt,
+          firstResponseMins: targetMinutes,
+          resolutionMins: targetMinutes,
+          createdBy: nullableObjectId,
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, priority: 1, version: -1 }, name: "tenant_priority_version_unique", unique: true }],
   },
 };
 

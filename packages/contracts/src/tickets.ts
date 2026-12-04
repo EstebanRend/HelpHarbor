@@ -25,6 +25,27 @@ export function isSlaPaused(status: TicketStatus): boolean {
   return SLA_PAUSED_STATUSES.includes(status);
 }
 
+/** Largest first-response or resolution target: 90 days of business minutes (same as the engine's `MAX_TARGET_MINUTES`). */
+export const SLA_TARGET_MAX_MINUTES = 129_600;
+
+/**
+ * The SLA terms a ticket got when it was received: the policy and calendar
+ * versions in force then, and the due times they gave. Later policy or
+ * calendar changes never rewrite it.
+ */
+export const TicketSlaSchema = z.object({
+  priority: TicketPrioritySchema,
+  policyVersion: z.number().int().positive(),
+  calendarVersion: z.number().int().positive(),
+  firstResponseMins: z.number().int().min(1).max(SLA_TARGET_MAX_MINUTES),
+  resolutionMins: z.number().int().min(1).max(SLA_TARGET_MAX_MINUTES),
+  /** When the clock started: the instant the ticket was received. */
+  startedAt: z.iso.datetime(),
+  firstResponseDueAt: z.iso.datetime(),
+  resolutionDueAt: z.iso.datetime(),
+});
+export type TicketSla = z.infer<typeof TicketSlaSchema>;
+
 /** Ticket views offered by the agent queue (`GET /api/v1/tickets?view=`). */
 export const TicketViewSchema = z.enum(["all", "active", "mine", "unassigned", "waiting", "done"]);
 export type TicketView = z.infer<typeof TicketViewSchema>;
@@ -107,6 +128,8 @@ export const TicketDetailSchema = TicketSummarySchema.extend({
   solvedAt: z.iso.datetime().nullable(),
   /** Statuses staff can move the ticket to now (empty once closed). */
   allowedStatuses: z.array(TicketStatusSchema),
+  /** SLA terms snapshotted when the ticket was received; null when the workspace had no calendar or policy for its priority then. */
+  sla: TicketSlaSchema.nullable(),
 });
 export type TicketDetail = z.infer<typeof TicketDetailSchema>;
 

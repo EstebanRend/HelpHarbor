@@ -5,6 +5,7 @@ import { APP_CONFIG, type AppConfig } from "../config/env";
 import { MONGO_CLIENT } from "../database/database.module";
 import type { CustomerDoc, MessageDoc, TicketDoc } from "../database/documents";
 import { ApiError } from "../http/api-error";
+import { SlaService } from "../sla/sla.service";
 import { TenancyRepository } from "../tenants/tenancy.repository";
 import { newReplyToken } from "../tickets/reply-token";
 import { TicketStore } from "../tickets/ticket-store";
@@ -45,6 +46,7 @@ export class InboundService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly tenancy: TenancyRepository,
     private readonly store: TicketStore,
+    private readonly sla: SlaService,
   ) {}
 
   async ingest(email: InboundEmail, now = new Date()): Promise<IngestResult> {
@@ -266,19 +268,23 @@ export class InboundService {
     );
     if (!counter) throw new Error("ticket counter upsert returned no document");
 
+    // The clock starts when HelpHarbor receives the mail; the policy and calendar versions read here stay on the ticket.
+    const priority = "normal";
+    const sla = await this.sla.termsForNewTicket(tenantId, priority, now, session);
     const ticket: TicketDoc = {
       _id: new ObjectId(),
       tenantId,
       number: counter.seq,
       subject: ticketSubject(email.subject),
       status: "new",
-      priority: "normal",
+      priority,
       channel: "email",
       customerId: customer._id,
       assigneeId: null,
       replyToken: newReplyToken(),
       followUpOfTicketId: followUpOf?._id ?? null,
       messageCount: 1,
+      sla,
       version: 1,
       createdAt: now,
       updatedAt: now,
@@ -293,7 +299,14 @@ export class InboundService {
         type: "ticket.created",
         actor,
         at: now,
-        payload: { number: ticket.number, channel: "email", status: "new", followUpOfTicketId: ticket.followUpOfTicketId },
+        payload: {
+          number: ticket.number,
+          channel: "email",
+          status: "new",
+          followUpOfTicketId: ticket.followUpOfTicketId,
+          // Versions only: SLA recomputation replays events against these exact versions.
+          sla: sla ? { priority: sla.priority, policyVersion: sla.policyVersion, calendarVersion: sla.calendarVersion } : null,
+        },
       },
       { session },
     );

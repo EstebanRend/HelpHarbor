@@ -4,6 +4,7 @@ import { PasswordService } from "../auth/password.service";
 import { ensureCollections } from "../database/schema";
 import { DEMO_USERS, seedDemoIdentities } from "./demo-identities";
 import { seedDemoMacros } from "./demo-macros";
+import { seedDemoSla } from "./demo-sla";
 import { seedSyntheticTickets } from "./synthetic-tickets";
 
 // Usage: pnpm seed   (reads MONGODB_URI and SEED_DEMO_PASSWORD from the root .env)
@@ -30,6 +31,9 @@ async function main(): Promise<void> {
 
     const macros = await seedDemoMacros(db);
     console.log(`seeded starter macros: ${macros.inserted} inserted, ${macros.unchanged} unchanged`);
+
+    const sla = await seedDemoSla(db);
+    console.log(`seeded SLA calendars and policies (version 1): ${sla.inserted} inserted, ${sla.unchanged} unchanged`);
 
     const tickets = await seedSyntheticTickets(db);
     const perTenant = Object.entries(tickets.perTenant).map(([slug, n]) => `${slug} ${n}`).join(", ");

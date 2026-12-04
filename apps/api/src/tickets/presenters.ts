@@ -8,6 +8,7 @@ import {
 } from "@helpharbor/contracts";
 import { ObjectId } from "mongodb";
 import type { CustomerDoc, MessageDoc, TicketDoc, TicketEventDoc } from "../database/documents";
+import { toTicketSla } from "../sla/sla-terms";
 
 export function toCustomerSummary(customer: CustomerDoc): CustomerSummary {
   return { id: customer._id.toHexString(), email: customer.emailNormalized, displayName: customer.displayName };
@@ -54,6 +55,7 @@ export function toTicketDetail(ticket: TicketDoc, customer: CustomerDoc, rules: 
     firstRespondedAt: ticket.firstRespondedAt?.toISOString() ?? null,
     solvedAt: solvedAt?.toISOString() ?? null,
     allowedStatuses: allowedStatusChanges(ticket.status, { solvedAt, ...rules }),
+    sla: ticket.sla ? toTicketSla(ticket.sla) : null,
   };
 }
 

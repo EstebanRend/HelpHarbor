@@ -56,7 +56,7 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Reply composer, properties panel and ticket timeline
 - [x] Concurrent-reply, invalid-transition and closed-ticket tests; lifecycle and macro docs
 - [x] Macros with server-side variable rendering; reply E2E test
-- [ ] Pure `sla-engine` with golden fixtures; calendar and policy APIs
+- [x] Pure `sla-engine` with golden fixtures; calendar and policy APIs; policy snapshot on new tickets
 
 ## Risks
 

@@ -57,8 +57,8 @@ export default tseslint.config(
     },
   },
   {
-    // The web app talks to the API only; it must never reach the database.
-    files: ["apps/web/**/*.{ts,tsx}", "packages/contracts/**/*.ts"],
+    // The web app talks to the API only, and the shared packages are pure: none of them may reach the database.
+    files: ["apps/web/**/*.{ts,tsx}", "packages/contracts/**/*.ts", "packages/sla-engine/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

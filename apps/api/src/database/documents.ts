@@ -1,5 +1,7 @@
 import type {
+  BusinessWindow,
   MacroVariable,
+  SlaWeekday,
   MessageAuthorType,
   ThreadMatch,
   MessageKind,
@@ -23,6 +25,8 @@ export const Collections = {
   ticketEvents: "ticket_events",
   outboxEvents: "outbox_events",
   macros: "macros",
+  slaCalendars: "sla_calendars",
+  slaPolicies: "sla_policies",
 } as const;
 
 export interface TenantDoc {
@@ -104,6 +108,8 @@ export interface TicketDoc {
   firstRespondedAt?: Date | null;
   /** Last move to `solved`; the reopen window counts from it. Absent on older tickets. */
   solvedAt?: Date | null;
+  /** SLA terms copied when the ticket was received; absent/null when the workspace had no calendar or policy then. */
+  sla?: TicketSlaDoc | null;
   /** Incremented on every change; the `ETag` and `If-Match` checks use it. */
   version: number;
   createdAt: Date;
@@ -191,4 +197,44 @@ export interface MacroDoc {
   updatedBy: ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+/** Policy and calendar versions in force when a ticket was received, and the due times they gave. */
+export interface TicketSlaDoc {
+  priority: TicketPriority;
+  policyVersion: number;
+  calendarVersion: number;
+  firstResponseMins: number;
+  resolutionMins: number;
+  startedAt: Date;
+  firstResponseDueAt: Date;
+  resolutionDueAt: Date;
+}
+
+/**
+ * One version of a workspace's business calendar. Versions are append-only
+ * (no update path); the highest `version` is current.
+ */
+export interface SlaCalendarDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  version: number;
+  timeZone: string;
+  weekly: Record<SlaWeekday, BusinessWindow[]>;
+  /** Local dates `YYYY-MM-DD`, sorted. */
+  holidays: string[];
+  createdBy: ObjectId | null;
+  createdAt: Date;
+}
+
+/** One version of the SLA targets for one priority; append-only like calendars. */
+export interface SlaPolicyDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  priority: TicketPriority;
+  version: number;
+  firstResponseMins: number;
+  resolutionMins: number;
+  createdBy: ObjectId | null;
+  createdAt: Date;
 }

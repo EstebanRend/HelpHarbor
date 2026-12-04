@@ -35,6 +35,7 @@ const detail: TicketDetail = {
   firstRespondedAt: null,
   solvedAt: null,
   allowedStatuses: ["pending_customer", "on_hold", "solved"],
+  sla: null,
 };
 
 const message: TicketMessage = {
