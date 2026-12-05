@@ -25,6 +25,56 @@ export function isSlaPaused(status: TicketStatus): boolean {
   return SLA_PAUSED_STATUSES.includes(status);
 }
 
+/** Largest first-response or resolution target: 90 days of business minutes (same as the engine's `MAX_TARGET_MINUTES`). */
+export const SLA_TARGET_MAX_MINUTES = 129_600;
+
+export const SlaClockStateSchema = z.enum(["running", "paused", "stopped"]);
+export type SlaClockState = z.infer<typeof SlaClockStateSchema>;
+
+export const SLA_TARGETS = ["firstResponse", "resolution"] as const;
+export const SlaTargetNameSchema = z.enum(SLA_TARGETS);
+export type SlaTargetName = z.infer<typeof SlaTargetNameSchema>;
+
+/**
+ * Where one SLA target's clock stands. `consumedMs` is the business time used
+ * up to `since` (the last clock change); while `running`, business time keeps
+ * accumulating after `since` and `dueAt` is when the target is reached.
+ * Nothing here depends on the current time, so the ticket's `ETag` stays valid.
+ */
+export const SlaTargetSchema = z.object({
+  targetMins: z.number().int().min(1).max(SLA_TARGET_MAX_MINUTES),
+  state: SlaClockStateSchema,
+  consumedMs: z.number().int().nonnegative(),
+  since: z.iso.datetime(),
+  /** Null unless running; also null when the target was already used up before the current running stretch. */
+  dueAt: z.iso.datetime().nullable(),
+});
+export type SlaTarget = z.infer<typeof SlaTargetSchema>;
+
+/**
+ * The SLA terms of a ticket: the policy and calendar versions in force when it
+ * was received (a priority change re-targets it to the new priority's current
+ * policy; nothing else does), the due times first given, and the live clock of
+ * each target. Later policy or calendar edits never rewrite it.
+ */
+export const TicketSlaSchema = z.object({
+  priority: TicketPrioritySchema,
+  policyVersion: z.number().int().positive(),
+  calendarVersion: z.number().int().positive(),
+  firstResponseMins: z.number().int().min(1).max(SLA_TARGET_MAX_MINUTES),
+  resolutionMins: z.number().int().min(1).max(SLA_TARGET_MAX_MINUTES),
+  /** When the clock started: the instant the ticket was received. */
+  startedAt: z.iso.datetime(),
+  /** Due times given when the ticket was received (history; the live ones are on the targets). */
+  firstResponseDueAt: z.iso.datetime(),
+  resolutionDueAt: z.iso.datetime(),
+  /** Stops at the first public agent reply (or when the ticket is solved or closed). */
+  firstResponse: SlaTargetSchema,
+  /** Stops when the ticket is solved; runs again, keeping the time used, when it is reopened. */
+  resolution: SlaTargetSchema,
+});
+export type TicketSla = z.infer<typeof TicketSlaSchema>;
+
 /** Ticket views offered by the agent queue (`GET /api/v1/tickets?view=`). */
 export const TicketViewSchema = z.enum(["all", "active", "mine", "unassigned", "waiting", "done"]);
 export type TicketView = z.infer<typeof TicketViewSchema>;
@@ -85,6 +135,8 @@ export const TicketSummarySchema = z.object({
   version: z.number().int().positive(),
   createdAt: z.iso.datetime(),
   lastActivityAt: z.iso.datetime(),
+  /** SLA terms and clocks; null when the workspace had no calendar or policy for the ticket's priority when it was received. */
+  sla: TicketSlaSchema.nullable(),
 });
 export type TicketSummary = z.infer<typeof TicketSummarySchema>;
 
@@ -101,6 +153,12 @@ export const TicketDetailSchema = TicketSummarySchema.extend({
   /** Earlier closed ticket this one continues, when a customer wrote back after it was closed. */
   followUpOfTicketId: ObjectIdSchema.nullable(),
   updatedAt: z.iso.datetime(),
+  /** First public agent reply; the first-response SLA target is met at this time. */
+  firstRespondedAt: z.iso.datetime().nullable(),
+  /** When the ticket was last solved; the reopen window counts from here. */
+  solvedAt: z.iso.datetime().nullable(),
+  /** Statuses staff can move the ticket to now (empty once closed). */
+  allowedStatuses: z.array(TicketStatusSchema),
 });
 export type TicketDetail = z.infer<typeof TicketDetailSchema>;
 

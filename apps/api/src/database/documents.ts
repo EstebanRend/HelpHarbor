@@ -1,8 +1,13 @@
 import type {
+  BusinessWindow,
+  MacroVariable,
+  SlaTargetName,
+  SlaWeekday,
   MessageAuthorType,
   ThreadMatch,
   MessageKind,
   Role,
+  TicketEventType,
   TicketPriority,
   TicketStatus,
 } from "@helpharbor/contracts";
@@ -20,6 +25,10 @@ export const Collections = {
   messages: "messages",
   ticketEvents: "ticket_events",
   outboxEvents: "outbox_events",
+  macros: "macros",
+  slaCalendars: "sla_calendars",
+  slaPolicies: "sla_policies",
+  slaBreaches: "sla_breaches",
 } as const;
 
 export interface TenantDoc {
@@ -97,7 +106,19 @@ export interface TicketDoc {
   replyToken: string;
   followUpOfTicketId: ObjectId | null;
   messageCount: number;
-  /** Incremented on every change; the `ETag` and future `If-Match` checks use it. */
+  /** First public agent reply. Absent on tickets stored before replies existed. */
+  firstRespondedAt?: Date | null;
+  /** Last move to `solved`; the reopen window counts from it. Absent on older tickets. */
+  solvedAt?: Date | null;
+  /** SLA terms copied when the ticket was received; absent/null when the workspace had no calendar or policy then. */
+  sla?: TicketSlaDoc | null;
+  /**
+   * Earliest due time of a running SLA target not yet recorded as breached;
+   * null when nothing can breach until the clock changes. The breach-check job
+   * looks for tickets whose time has come.
+   */
+  slaNextCheckAt?: Date | null;
+  /** Incremented on every change; the `ETag` and `If-Match` checks use it. */
   version: number;
   createdAt: Date;
   updatedAt: Date;
@@ -127,11 +148,15 @@ export interface MessageDoc {
   contentHash: string | null;
   /** How an inbound message found its ticket; null for messages written in HelpHarbor. */
   threadMatch: ThreadMatch | null;
+  /** `Idempotency-Key` of the agent command that wrote it; unique per tenant and author. */
+  idempotencyKey?: string | null;
+  /** SHA-256 of the command (ticket, kind, text, status); tells a retry from a reused key. */
+  requestHash?: string | null;
   occurredAt: Date;
   receivedAt: Date;
 }
 
-export type TicketEventType = "ticket.created" | "message.received" | "ticket.status_changed";
+export type { TicketEventType };
 
 export type EventActor =
   | { type: "customer"; id: ObjectId }
@@ -149,7 +174,7 @@ export interface TicketEventDoc {
   payload: Record<string, unknown>;
 }
 
-export type OutboxEventType = "ticket.created" | "ticket.updated" | "message.created";
+export type OutboxEventType = "ticket.created" | "ticket.updated" | "message.created" | "sla.breached";
 
 /** Written in the same transaction as the change; a relay publishes it after commit (realtime, later). */
 export interface OutboxEventDoc {
@@ -160,4 +185,108 @@ export interface OutboxEventDoc {
   payload: Record<string, unknown>;
   createdAt: Date;
   publishedAt: Date | null;
+}
+
+/** Shared reply template of one workspace; rendered on the server for a ticket, never sent by itself. */
+export interface MacroDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  name: string;
+  /** `macroNameKey(name)`; unique per tenant. */
+  nameKey: string;
+  bodyText: string;
+  kind: MessageKind;
+  statusAfter: TicketStatus | null;
+  /** Variables the body uses, from `parseMacroTemplate`. */
+  variables: MacroVariable[];
+  /** Incremented on every edit; the `ETag` and `If-Match` checks use it. */
+  version: number;
+  createdBy: ObjectId | null;
+  updatedBy: ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** One SLA clock as stored; `since` is the instant of the last change (running since / paused at / stopped at). */
+export interface SlaClockDoc {
+  state: "running" | "paused" | "stopped";
+  consumedMs: number;
+  since: Date;
+}
+
+export interface SlaTargetDoc {
+  targetMins: number;
+  clock: SlaClockDoc;
+  /** When a running clock reaches the target; null otherwise. */
+  dueAt: Date | null;
+  /**
+   * When the target was missed, once recorded (by a ticket command or the
+   * breach-check job, together with an `sla_breaches` row). Internal
+   * bookkeeping: never cleared, not part of the API representation.
+   */
+  breachedAt: Date | null;
+}
+
+/** Policy and calendar versions in force for a ticket, the due times first given, and the live clocks. */
+export interface TicketSlaDoc {
+  priority: TicketPriority;
+  policyVersion: number;
+  calendarVersion: number;
+  firstResponseMins: number;
+  resolutionMins: number;
+  startedAt: Date;
+  firstResponseDueAt: Date;
+  resolutionDueAt: Date;
+  /** Absent on tickets stored before clocks existed; read with `slaTargetsOf`. */
+  firstResponse?: SlaTargetDoc;
+  resolution?: SlaTargetDoc;
+}
+
+/**
+ * One missed SLA target of one ticket. The unique index on
+ * (tenantId, ticketId, target) makes recording a breach happen exactly once,
+ * however many checks or commands notice it.
+ */
+export interface SlaBreachDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  ticketId: ObjectId;
+  target: SlaTargetName;
+  priority: TicketPriority;
+  policyVersion: number;
+  calendarVersion: number;
+  targetMins: number;
+  /** The instant the target was reached without being met. */
+  breachedAt: Date;
+  /** When the breach was recorded, and by what. */
+  detectedAt: Date;
+  detectedBy: "job" | "command";
+}
+
+/**
+ * One version of a workspace's business calendar. Versions are append-only
+ * (no update path); the highest `version` is current.
+ */
+export interface SlaCalendarDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  version: number;
+  timeZone: string;
+  weekly: Record<SlaWeekday, BusinessWindow[]>;
+  /** Local dates `YYYY-MM-DD`, sorted. */
+  holidays: string[];
+  createdBy: ObjectId | null;
+  createdAt: Date;
+}
+
+/** One version of the SLA targets for one priority; append-only like calendars. */
+export interface SlaPolicyDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  priority: TicketPriority;
+  version: number;
+  firstResponseMins: number;
+  resolutionMins: number;
+  createdBy: ObjectId | null;
+  createdAt: Date;
 }

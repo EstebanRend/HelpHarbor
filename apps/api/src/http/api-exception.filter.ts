@@ -35,10 +35,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
 
     let status: number = HttpStatus.INTERNAL_SERVER_ERROR;
     let body: ErrorEnvelope["error"] = { code: "internal_error", message: "Something went wrong", requestId };
+    let extra: Record<string, unknown> = {};
 
     if (exception instanceof ApiError) {
       status = exception.getStatus();
       body = { code: exception.code, message: exception.message, requestId, details: exception.details };
+      extra = exception.extra ?? {};
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const code = CODES_BY_STATUS[status] ?? (status >= 500 ? "internal_error" : "request_failed");
@@ -59,6 +61,6 @@ export class ApiExceptionFilter implements ExceptionFilter {
     }
 
     if (body.details === undefined) delete body.details;
-    response.status(status).json({ error: body });
+    response.status(status).json({ ...extra, error: body });
   }
 }

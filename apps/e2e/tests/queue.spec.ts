@@ -50,7 +50,7 @@ test.describe("agent queue", () => {
     await expect(row).toHaveAttribute("aria-current", "true");
     await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${number}`) })).toBeVisible();
     const properties = page.getByRole("complementary");
-    await expect(properties.getByText(/^(Solved|Closed)$/)).toBeVisible();
+    await expect(properties.getByLabel("Status")).toHaveValue(/^(solved|closed)$/);
     await expect(properties.getByText("Times in America/New_York.")).toBeVisible();
     await expect(messages(page).first()).toContainText("From the customer");
   });

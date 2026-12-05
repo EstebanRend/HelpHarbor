@@ -19,6 +19,13 @@ describe("loadConfig", () => {
     });
   });
 
+  it("runs the SLA breach check every 60 s, except under test, unless set", () => {
+    expect(loadConfig(valid).SLA_BREACH_CHECK_SECONDS).toBe(60);
+    expect(loadConfig({ ...valid, NODE_ENV: "test" }).SLA_BREACH_CHECK_SECONDS).toBe(0);
+    expect(loadConfig({ ...valid, NODE_ENV: "test", SLA_BREACH_CHECK_SECONDS: "5" }).SLA_BREACH_CHECK_SECONDS).toBe(5);
+    expect(() => loadConfig({ ...valid, SLA_BREACH_CHECK_SECONDS: "-1" })).toThrow(ConfigValidationError);
+  });
+
   it("coerces the port from a string", () => {
     expect(loadConfig({ ...valid, API_PORT: "4100" }).API_PORT).toBe(4100);
   });

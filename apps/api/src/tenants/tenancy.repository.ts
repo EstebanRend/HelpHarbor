@@ -44,6 +44,13 @@ export class TenancyRepository {
     return this.users.findOne({ _id: id });
   }
 
+  /** Display names for timeline actors; users outside the list are simply absent. */
+  async displayNames(ids: ObjectId[]): Promise<Map<string, string>> {
+    if (ids.length === 0) return new Map();
+    const users = await this.users.find({ _id: { $in: ids } }, { projection: { displayName: 1 } }).toArray();
+    return new Map(users.map((u) => [u._id.toHexString(), u.displayName]));
+  }
+
   findTenantById(id: ObjectId): Promise<TenantDoc | null> {
     return this.tenants.findOne({ _id: id });
   }

@@ -171,7 +171,8 @@ body {
 
 .main-nav ul {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -491,4 +492,229 @@ body {
   border: 1px solid var(--border);
   border-radius: 4px;
   background: #fff;
+}
+
+/* Reply composer, properties form, history */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.composer--internal textarea {
+  background: #fff8e1;
+}
+
+.composer__kind {
+  display: flex;
+  gap: 1rem;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.composer textarea,
+.composer select,
+.properties-form select {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.composer textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.composer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.composer__actions button,
+.properties-form button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.composer__actions button {
+  margin-left: auto;
+}
+
+.composer__macro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.composer__macro select {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.composer__macro button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.composer button:disabled,
+.properties-form button:disabled {
+  opacity: 0.7;
+}
+
+.composer__closed {
+  margin-top: 1rem;
+}
+
+.properties-form {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+
+.properties-form label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  margin-top: 0.25rem;
+}
+
+.properties-form button {
+  margin-top: 0.5rem;
+}
+
+.pane__subheading {
+  font-size: 0.9375rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.timeline__entry {
+  border-left: 2px solid var(--border);
+  padding-left: 0.5rem;
+}
+
+.timeline__entry--note-added {
+  border-left-color: #c99a00;
+}
+
+.timeline__who {
+  font-weight: 600;
+}
+
+/* SLA badges, summary and calendar editor */
+.sla {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.sla--ok { color: #1f5fbf; }
+.sla--soon { color: #9a4d00; font-weight: 600; }
+.sla--breached { color: #fff; background: #a3261d; border-color: #a3261d; font-weight: 600; }
+.sla--missed { color: #a3261d; }
+.sla--paused { color: #5b6676; border-style: dashed; }
+.sla--met { color: #1d6b3a; }
+
+.ticket-row__top {
+  flex-wrap: wrap;
+}
+
+.sla-summary__row {
+  display: contents;
+}
+
+.sla-editor {
+  max-width: 56rem;
+  margin-top: 2rem;
+}
+.sla-editor form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 36rem;
+}
+.sla-editor input,
+.sla-editor textarea {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.sla-editor input[aria-invalid="true"],
+.sla-editor textarea[aria-invalid="true"] {
+  border-color: #a3261d;
+}
+.sla-editor fieldset {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  display: grid;
+  gap: 0.4rem;
+}
+.sla-editor__day {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.sla-editor__day .field-problems {
+  grid-column: 2;
+}
+.sla-editor button {
+  justify-self: start;
+  margin-top: 0.5rem;
+  padding: 0.45rem 0.9rem;
+}
+.field-problems {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #a3261d;
+  font-size: 0.85rem;
+}
+.sla-preview {
+  margin-top: 1.5rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sla-preview input {
+  justify-self: start;
+}
+
+/* Wide tables scroll inside their box on narrow screens instead of widening the page. */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }

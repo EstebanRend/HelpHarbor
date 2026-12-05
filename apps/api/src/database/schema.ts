@@ -1,8 +1,17 @@
 import {
+  MACRO_BODY_MAX,
+  MACRO_NAME_MAX,
+  MACRO_VARIABLE_NAMES,
   MessageAuthorTypeSchema,
   MessageKindSchema,
   RoleSchema,
+  SLA_HOLIDAYS_MAX,
+  SLA_TARGETS,
+  SLA_TARGET_MAX_MINUTES,
+  SLA_WEEKDAYS,
+  SLA_WINDOWS_PER_DAY_MAX,
   ThreadMatchSchema,
+  TicketEventTypeSchema,
   TicketPrioritySchema,
   TicketStatusSchema,
 } from "@helpharbor/contracts";
@@ -18,6 +27,39 @@ const objectId = { bsonType: "objectId" };
 const date = { bsonType: "date" };
 const nullableObjectId = { bsonType: ["objectId", "null"] };
 const plainObject = { bsonType: "object" };
+const positiveInt = { bsonType: ["int", "long"], minimum: 1 };
+const targetMinutes = { bsonType: ["int", "long"], minimum: 1, maximum: SLA_TARGET_MAX_MINUTES };
+const slaTarget = {
+  bsonType: "object",
+  required: ["targetMins", "clock", "dueAt", "breachedAt"],
+  additionalProperties: false,
+  properties: {
+    targetMins: targetMinutes,
+    clock: {
+      bsonType: "object",
+      required: ["state", "consumedMs", "since"],
+      additionalProperties: false,
+      properties: {
+        state: { enum: ["running", "paused", "stopped"] },
+        consumedMs: { bsonType: ["int", "long", "double"], minimum: 0 },
+        since: date,
+      },
+    },
+    dueAt: { bsonType: ["date", "null"] },
+    breachedAt: { bsonType: ["date", "null"] },
+  },
+};
+const wallTime = { bsonType: "string", pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$" };
+const dayWindows = {
+  bsonType: "array",
+  maxItems: SLA_WINDOWS_PER_DAY_MAX,
+  items: {
+    bsonType: "object",
+    required: ["start", "end"],
+    additionalProperties: false,
+    properties: { start: wallTime, end: wallTime },
+  },
+};
 
 /**
  * Collection-level JSON Schema validators and indexes. Validators are a last
@@ -147,6 +189,28 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           replyToken: { bsonType: "string", pattern: "^[a-z2-7]{26}$" },
           followUpOfTicketId: nullableObjectId,
           messageCount: { bsonType: ["int", "long"], minimum: 0 },
+          firstRespondedAt: { bsonType: ["date", "null"] },
+          solvedAt: { bsonType: ["date", "null"] },
+          sla: {
+            bsonType: ["object", "null"],
+            required: [
+              "priority", "policyVersion", "calendarVersion", "firstResponseMins", "resolutionMins",
+              "startedAt", "firstResponseDueAt", "resolutionDueAt",
+            ],
+            properties: {
+              priority: { enum: [...TicketPrioritySchema.options] },
+              policyVersion: positiveInt,
+              calendarVersion: positiveInt,
+              firstResponseMins: targetMinutes,
+              resolutionMins: targetMinutes,
+              startedAt: date,
+              firstResponseDueAt: date,
+              resolutionDueAt: date,
+              firstResponse: slaTarget,
+              resolution: slaTarget,
+            },
+          },
+          slaNextCheckAt: { bsonType: ["date", "null"] },
           version: { bsonType: ["int", "long"], minimum: 1 },
           createdAt: date,
           updatedAt: date,
@@ -160,6 +224,12 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       // Queue views: status filter, then newest activity first with _id as the tie-breaker.
       { key: { tenantId: 1, status: 1, lastActivityAt: -1, _id: -1 }, name: "tenant_status_activity" },
       { key: { tenantId: 1, assigneeId: 1, status: 1, lastActivityAt: -1, _id: -1 }, name: "tenant_assignee_activity" },
+      // Breach-check job: tickets whose earliest open SLA due time has passed.
+      {
+        key: { tenantId: 1, slaNextCheckAt: 1 },
+        name: "tenant_sla_next_check",
+        partialFilterExpression: { slaNextCheckAt: { $type: "date" } },
+      },
     ],
   },
   [Collections.messages]: {
@@ -186,6 +256,8 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           threadRefs: { bsonType: "array", items: { bsonType: "string" } },
           contentHash: { bsonType: ["string", "null"] },
           threadMatch: { enum: [...ThreadMatchSchema.options, null] },
+          idempotencyKey: { bsonType: ["string", "null"], minLength: 8, maxLength: 128 },
+          requestHash: { bsonType: ["string", "null"], pattern: "^[a-f0-9]{64}$" },
           occurredAt: date,
           receivedAt: date,
         },
@@ -199,6 +271,13 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         // Agent replies have no external id; only inbound mail is deduplicated.
         partialFilterExpression: { externalMessageId: { $type: "string" } },
       },
+      {
+        // Retried agent replies and notes: one message per author and Idempotency-Key.
+        key: { tenantId: 1, authorUserId: 1, idempotencyKey: 1 },
+        name: "tenant_author_idempotency_unique",
+        unique: true,
+        partialFilterExpression: { idempotencyKey: { $type: "string" } },
+      },
       { key: { tenantId: 1, ticketId: 1, occurredAt: 1, _id: 1 }, name: "tenant_ticket_conversation" },
       { key: { tenantId: 1, threadRefs: 1 }, name: "tenant_thread_refs" },
     ],
@@ -211,7 +290,7 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         properties: {
           tenantId: objectId,
           ticketId: objectId,
-          type: { enum: ["ticket.created", "message.received", "ticket.status_changed"] },
+          type: { enum: [...TicketEventTypeSchema.options] },
           actor: {
             bsonType: "object",
             required: ["type"],
@@ -231,7 +310,7 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         required: ["tenantId", "type", "aggregateId", "payload", "createdAt", "publishedAt"],
         properties: {
           tenantId: objectId,
-          type: { enum: ["ticket.created", "ticket.updated", "message.created"] },
+          type: { enum: ["ticket.created", "ticket.updated", "message.created", "sla.breached"] },
           aggregateId: objectId,
           payload: plainObject,
           createdAt: date,
@@ -242,6 +321,106 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
     indexes: [
       // Read by the relay across tenants: oldest unpublished events first.
       { key: { publishedAt: 1, createdAt: 1, _id: 1 }, name: "publish_queue" },
+    ],
+  },
+  [Collections.macros]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "name", "nameKey", "bodyText", "kind", "statusAfter", "variables", "version",
+          "createdBy", "updatedBy", "createdAt", "updatedAt",
+        ],
+        properties: {
+          tenantId: objectId,
+          name: { bsonType: "string", minLength: 1, maxLength: MACRO_NAME_MAX },
+          nameKey: { bsonType: "string", minLength: 1, maxLength: MACRO_NAME_MAX },
+          bodyText: { bsonType: "string", minLength: 1, maxLength: MACRO_BODY_MAX },
+          kind: { enum: [...MessageKindSchema.options] },
+          statusAfter: { enum: [...TicketStatusSchema.options.filter((s) => s !== "new"), null] },
+          variables: { bsonType: "array", items: { enum: [...MACRO_VARIABLE_NAMES] } },
+          version: { bsonType: ["int", "long"], minimum: 1 },
+          createdBy: nullableObjectId,
+          updatedBy: nullableObjectId,
+          createdAt: date,
+          updatedAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, nameKey: 1 }, name: "tenant_name_unique", unique: true }],
+  },
+  // Append-only: the API only ever inserts the next version (see SlaService).
+  [Collections.slaCalendars]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["tenantId", "version", "timeZone", "weekly", "holidays", "createdBy", "createdAt"],
+        properties: {
+          tenantId: objectId,
+          version: positiveInt,
+          timeZone: { bsonType: "string", minLength: 1, maxLength: 64 },
+          weekly: {
+            bsonType: "object",
+            required: [...SLA_WEEKDAYS],
+            additionalProperties: false,
+            properties: Object.fromEntries(SLA_WEEKDAYS.map((day) => [day, dayWindows])),
+          },
+          holidays: {
+            bsonType: "array",
+            maxItems: SLA_HOLIDAYS_MAX,
+            items: { bsonType: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          },
+          createdBy: nullableObjectId,
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, version: -1 }, name: "tenant_version_unique", unique: true }],
+  },
+  [Collections.slaPolicies]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: ["tenantId", "priority", "version", "firstResponseMins", "resolutionMins", "createdBy", "createdAt"],
+        properties: {
+          tenantId: objectId,
+          priority: { enum: [...TicketPrioritySchema.options] },
+          version: positiveInt,
+          firstResponseMins: targetMinutes,
+          resolutionMins: targetMinutes,
+          createdBy: nullableObjectId,
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, priority: 1, version: -1 }, name: "tenant_priority_version_unique", unique: true }],
+  },
+  // Append-only; the unique index is what makes each breach recorded exactly once.
+  [Collections.slaBreaches]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "ticketId", "target", "priority", "policyVersion", "calendarVersion", "targetMins",
+          "breachedAt", "detectedAt", "detectedBy",
+        ],
+        properties: {
+          tenantId: objectId,
+          ticketId: objectId,
+          target: { enum: [...SLA_TARGETS] },
+          priority: { enum: [...TicketPrioritySchema.options] },
+          policyVersion: positiveInt,
+          calendarVersion: positiveInt,
+          targetMins: targetMinutes,
+          breachedAt: date,
+          detectedAt: date,
+          detectedBy: { enum: ["job", "command"] },
+        },
+      },
+    },
+    indexes: [
+      { key: { tenantId: 1, ticketId: 1, target: 1 }, name: "tenant_ticket_target_unique", unique: true },
+      { key: { tenantId: 1, breachedAt: -1 }, name: "tenant_breached_at" },
     ],
   },
 };

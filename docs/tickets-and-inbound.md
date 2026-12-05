@@ -8,9 +8,9 @@ How a simulated email becomes a ticket, and how agents read the queue. No real m
 |---|---|---|
 | `customers` | `tenantId`, `emailNormalized`, `displayName` | Unique `(tenantId, emailNormalized)`; created on first contact |
 | `counters` | `tenantId`, `name: "ticket"`, `seq` | Unique `(tenantId, name)`; incremented inside the ingestion transaction, so numbers start at 1 per workspace and have no gaps |
-| `tickets` | `tenantId`, `number`, `status`, `priority`, `customerId`, `assigneeId`, `replyToken`, `version`, `lastActivityAt` | Unique `(tenantId, number)` and `(tenantId, replyToken)`; `version` goes up on every change |
-| `messages` | `tenantId`, `ticketId`, `kind`, `authorType`, `bodyText`, `bodyHtml`, `externalMessageId`, `threadRefs`, `occurredAt` | Unique `(tenantId, externalMessageId)` for inbound mail (partial index); never updated after insert |
-| `ticket_events` | `tenantId`, `ticketId`, `type`, `actor`, `at`, `payload` | Append-only: `ticket.created`, `message.received`, `ticket.status_changed` |
+| `tickets` | `tenantId`, `number`, `status`, `priority`, `customerId`, `assigneeId`, `replyToken`, `version`, `lastActivityAt`, `firstRespondedAt`, `solvedAt` | Unique `(tenantId, number)` and `(tenantId, replyToken)`; `version` goes up on every change |
+| `messages` | `tenantId`, `ticketId`, `kind`, `authorType`, `bodyText`, `bodyHtml`, `externalMessageId`, `threadRefs`, `idempotencyKey`, `occurredAt` | Unique `(tenantId, externalMessageId)` for inbound mail and `(tenantId, authorUserId, idempotencyKey)` for agent replies and notes (partial indexes); never updated after insert |
+| `ticket_events` | `tenantId`, `ticketId`, `type`, `actor`, `at`, `payload` | Append-only: `ticket.created`, `message.received`, `message.sent`, `note.added`, `ticket.status_changed`, `ticket.priority_changed`, `ticket.assigned` |
 | `outbox_events` | `tenantId`, `type`, `aggregateId`, `payload`, `publishedAt` | Written in the same transaction; a relay will publish them to Socket.IO once it exists (`publishedAt` stays null until then) |
 
 Every collection is accessed through `TenantScopedCollection`, so a query without a concrete `tenantId` throws before it reaches MongoDB. `tenantId` leads every compound index.
@@ -133,6 +133,47 @@ All routes need a session and `tickets:read` (every role has it). The workspace 
 
 Cursors are opaque keyset positions (sort value + `_id`) bound to the list they came from: a queue cursor used with another view, or a message cursor used on another ticket, answers `400 invalid_cursor`. Query parameters are validated strictly, so `?view[$ne]=x` or a repeated parameter is a `400`.
 
+### Replies, notes and property changes
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `POST` | `/api/v1/tickets/{id}/messages` | `tickets:reply` | `{ kind: "public" \| "internal", bodyText, statusAfter? }`; needs `If-Match` and `Idempotency-Key`. 201 the first time; a retry with the same key and the same command answers 200 with the stored message and `Idempotent-Replayed: true` |
+| `PATCH` | `/api/v1/tickets/{id}` | `tickets:reply` (+ `tickets:assign_others` to assign anyone but yourself) | Any of `{ status, priority, assigneeId }`; `assigneeId: null` unassigns. Needs `If-Match`. Only fields that differ are changed; if nothing differs, the ticket and its version stay as they are |
+| `GET` | `/api/v1/tickets/{id}/events?cursor=&limit=` | `tickets:read` | Audit history, oldest first, with actor names |
+| `GET` | `/api/v1/tenant/assignees` | `tickets:read` | Members a ticket can be assigned to (names and roles, no emails) |
+
+`If-Match` must be the ticket's `ETag` exactly as sent (`"<id>.<version>"`). The response of every command carries the new `ETag`.
+
+| Status | Code | When |
+|---|---|---|
+| 400 | `idempotency_key_required` / `validation_failed` | No or malformed `Idempotency-Key` (8–128 of `A-Z a-z 0-9 _ . : -`); empty text after trimming; unknown fields |
+| 403 | `forbidden` | An agent assigning the ticket to someone else, or taking it from a teammate |
+| 404 | `not_found` | Unknown ticket or another workspace's |
+| 409 | `version_conflict` | `If-Match` names an older version. The body also has `latest: { ticket, messages }` (the last 20 messages) so the agent can review what changed before sending again |
+| 409 | `ticket_closed` | Any reply, note or change to a closed ticket |
+| 409 | `invalid_transition` / `reopen_window_expired` | See the status machine below |
+| 409 | `idempotency_key_reused` | The key was already used by this agent for a different command |
+| 412 | `precondition_failed` | `If-Match` is `*`, weak, a list, or another ticket's tag |
+| 422 | `invalid_assignee` | The assignee is not a member of the workspace |
+| 428 | `precondition_required` | No `If-Match` |
+
+Each command runs in one transaction: the version check, the message (if any), the ticket update (`version + 1`), one ticket event per change, and outbox entries. A public reply sets `firstRespondedAt` the first time and moves a `new` ticket to `open` unless `statusAfter` says otherwise; notes change nothing but activity time. Idempotency keys belong to one agent; two concurrent retries of the same key store one message and both get its result.
+
+### Status machine
+
+| From | Staff may move to |
+|---|---|
+| `new` | `open`, `pending_customer`, `on_hold`, `solved` |
+| `open` | `pending_customer`, `on_hold`, `solved` |
+| `pending_customer` | `open`, `on_hold`, `solved` |
+| `on_hold` | `open`, `pending_customer`, `solved` |
+| `solved` | `open` (within `TICKET_REOPEN_WINDOW_DAYS`, default 7, of `solvedAt`), `closed` |
+| `closed` | nothing — closed tickets are immutable; a customer reply opens a follow-up ticket |
+
+The lifecycle, the conflict rules and how they are tested are explained in [Ticket lifecycle and macros](ticket-lifecycle-and-macros.md).
+
+Nothing moves back to `new`. Tickets solved before `solvedAt` was recorded count the window from their last update. The detail response lists the moves allowed right now in `allowedStatuses`; it can go stale when the window passes while a cached copy is shown, but the `PATCH` always re-checks. Customer replies keep their own rules (see Ingestion).
+
 Because the queue is sorted by activity, a ticket that receives a message while someone is paging can move to an earlier page. Realtime updates, planned for a later week, will tell the console to refetch.
 
 ## Agent console
@@ -151,6 +192,8 @@ Malformed values fall back to the defaults instead of reaching the API. Switchin
 
 Public and internal messages are kept apart: every message says who can see it ("From the customer", "Public reply · sent to the customer", "Internal note · only your team can see this"), internal notes have their own dashed, amber style, and the filter shows either kind on its own with its count.
 
+Under the conversation, the reply composer switches between "Public reply" and "Internal note" (amber, "the customer will not see it"), and can set a status in the same step. A draft keeps one idempotency key until it is sent, so pressing Send again after a timeout cannot post it twice; editing the draft starts a new key. On `version_conflict` the page reloads with the new messages, the draft stays in the box, and a message says what changed. The properties pane edits status (only the allowed moves), priority and assignee — agents see only themselves and the current assignee, and can't change a teammate's assignment — and lists the ticket's history in plain words. Closed tickets show neither composer nor editable fields. The composer's "Macro" picker fills a shared macro in for the open ticket on the server and puts it in the draft for review (see [macros](ticket-lifecycle-and-macros.md#macros)).
+
 Messages show the plain-text body. When an email had HTML, "Show formatted email" opens the sanitized HTML in an iframe with an empty `sandbox` (no scripts, forms, popups or same-origin access) and a `default-src 'none'` Content Security Policy, so even a sanitizer gap could not run code or load remote content. Times are shown in the workspace's time zone.
 
-`apps/e2e/tests/queue.spec.ts` covers views and paging on the seeded data, internal-note labelling and filtering, foreign ticket ids, and four inbound cases through the UI: a redelivered email appears once, a badly signed one never appears, a reply that arrived first is threaded and shown in writing order, and hostile HTML neither runs nor shows up in the formatted view.
+`apps/e2e/tests/queue.spec.ts` covers views and paging on the seeded data, internal-note labelling and filtering, foreign ticket ids, and four inbound cases through the UI: a redelivered email appears once, a badly signed one never appears, a reply that arrived first is threaded and shown in writing order, and hostile HTML neither runs nor shows up in the formatted view. `apps/e2e/tests/reply.spec.ts` sends a macro reply with its status, turns an internal macro into a note, and replays a stale-tab conflict.

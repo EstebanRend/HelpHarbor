@@ -1,0 +1,185 @@
+{
+  "description": "Golden cases for the business-hours SLA clock. Expected values were worked out by hand from the rules in docs/sla-policy/business-hours-clock.md and are the contract: change the engine, not these numbers, unless the rules change. Local times in `note` are wall-clock times in the calendar's zone.",
+  "calendars": {
+    "madrid-office": {
+      "timeZone": "Europe/Madrid",
+      "weekly": {
+        "mon": [{ "start": "09:00", "end": "18:00" }],
+        "tue": [{ "start": "09:00", "end": "18:00" }],
+        "wed": [{ "start": "09:00", "end": "18:00" }],
+        "thu": [{ "start": "09:00", "end": "18:00" }],
+        "fri": [{ "start": "09:00", "end": "18:00" }]
+      },
+      "holidays": ["2026-12-08", "2026-12-25", "2027-01-01", "2027-01-06"]
+    },
+    "new-york-split": {
+      "timeZone": "America/New_York",
+      "weekly": {
+        "mon": [{ "start": "08:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }],
+        "tue": [{ "start": "08:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }],
+        "wed": [{ "start": "08:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }],
+        "thu": [{ "start": "08:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }],
+        "fri": [{ "start": "08:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }]
+      },
+      "holidays": ["2026-11-26"]
+    },
+    "madrid-sundays": {
+      "timeZone": "Europe/Madrid",
+      "weekly": { "sun": [{ "start": "00:00", "end": "24:00" }] },
+      "holidays": []
+    },
+    "madrid-night-shift": {
+      "timeZone": "Europe/Madrid",
+      "weekly": { "sun": [{ "start": "02:30", "end": "04:00" }], "wed": [{ "start": "10:00", "end": "11:00" }] },
+      "holidays": []
+    },
+    "utc-always": {
+      "timeZone": "UTC",
+      "weekly": {
+        "mon": [{ "start": "00:00", "end": "24:00" }],
+        "tue": [{ "start": "00:00", "end": "24:00" }],
+        "wed": [{ "start": "00:00", "end": "24:00" }],
+        "thu": [{ "start": "00:00", "end": "24:00" }],
+        "fri": [{ "start": "00:00", "end": "24:00" }],
+        "sat": [{ "start": "00:00", "end": "24:00" }],
+        "sun": [{ "start": "00:00", "end": "24:00" }]
+      },
+      "holidays": []
+    }
+  },
+  "add": [
+    { "name": "glossary example: Friday 17:30 + 4 business hours", "calendar": "madrid-office", "start": "2026-11-20T16:30:00Z", "minutes": 240, "expected": "2026-11-23T11:30:00Z", "note": "30 min Fri, 210 min from Mon 09:00 → Mon 12:30" },
+    { "name": "target reached exactly at closing stays on that day", "calendar": "madrid-office", "start": "2026-11-20T16:30:00Z", "minutes": 30, "expected": "2026-11-20T17:00:00Z", "note": "Fri 17:30 + 30 → Fri 18:00, not Mon 09:00" },
+    { "name": "one minute past closing moves to the next business day", "calendar": "madrid-office", "start": "2026-11-20T16:30:00Z", "minutes": 31, "expected": "2026-11-23T08:01:00Z", "note": "Fri 18:00 used up → Mon 09:01" },
+    { "name": "received before opening", "calendar": "madrid-office", "start": "2026-11-23T06:15:00Z", "minutes": 60, "expected": "2026-11-23T09:00:00Z", "note": "Mon 07:15 → counts from 09:00 → 10:00" },
+    { "name": "received on a Saturday", "calendar": "madrid-office", "start": "2026-11-21T11:00:00Z", "minutes": 1, "expected": "2026-11-23T08:01:00Z", "note": "Sat 12:00 → Mon 09:01" },
+    { "name": "seconds are kept", "calendar": "madrid-office", "start": "2026-11-20T16:59:30Z", "minutes": 1, "expected": "2026-11-23T08:00:30Z", "note": "Fri 17:59:30: 30 s Fri, 30 s Mon → Mon 09:00:30" },
+    { "name": "holiday is skipped", "calendar": "madrid-office", "start": "2026-12-07T16:00:00Z", "minutes": 120, "expected": "2026-12-09T09:00:00Z", "note": "Mon 7 Dec 17:00: 60 min, Tue 8 Dec holiday, Wed 09:00 + 60 → 10:00" },
+    { "name": "Christmas Day on a Friday", "calendar": "madrid-office", "start": "2026-12-24T16:00:00Z", "minutes": 540, "expected": "2026-12-28T16:00:00Z", "note": "Thu 24 Dec 17:00: 60 min, Fri 25 holiday, Mon 28 09:00 + 480 → 17:00" },
+    { "name": "resolution target over several days", "calendar": "madrid-office", "start": "2026-11-23T08:00:00Z", "minutes": 2400, "expected": "2026-11-27T12:00:00Z", "note": "Mon 09:00; 4 × 540 = 2160, Fri 09:00 + 240 → 13:00" },
+    { "name": "spring forward over the weekend", "calendar": "madrid-office", "start": "2026-03-27T16:00:00Z", "minutes": 240, "expected": "2026-03-30T10:00:00Z", "note": "Fri 27 Mar 17:00 CET: 60 min; clocks change Sun 29; Mon 09:00 CEST + 180 → 12:00 CEST" },
+    { "name": "fall back over the weekend", "calendar": "madrid-office", "start": "2026-10-23T14:00:00Z", "minutes": 180, "expected": "2026-10-26T09:00:00Z", "note": "Fri 23 Oct 16:00 CEST: 120 min; clocks change Sun 25; Mon 09:00 CET + 60 → 10:00 CET" },
+    { "name": "Monday 09:00 is always 09:00 local", "calendar": "madrid-office", "start": "2026-10-23T16:00:00Z", "minutes": 1, "expected": "2026-10-26T08:01:00Z", "note": "Fri 18:00 CEST closing → Mon 09:01 CET = 08:01 UTC (an hour later in UTC than the week before)" },
+    { "name": "lunch break is not business time", "calendar": "new-york-split", "start": "2026-11-23T16:30:00Z", "minutes": 60, "expected": "2026-11-23T18:30:00Z", "note": "Mon 11:30 EST: 30 min to 12:00, then 13:00 + 30 → 13:30" },
+    { "name": "Thanksgiving is skipped", "calendar": "new-york-split", "start": "2026-11-25T21:00:00Z", "minutes": 120, "expected": "2026-11-27T14:00:00Z", "note": "Wed 16:00 EST: 60 min, Thu 26 Nov holiday, Fri 08:00 + 60 → 09:00" },
+    { "name": "US spring forward", "calendar": "new-york-split", "start": "2026-03-06T21:30:00Z", "minutes": 60, "expected": "2026-03-09T12:30:00Z", "note": "Fri 6 Mar 16:30 EST: 30 min; Mon 9 Mar 08:00 EDT + 30 → 08:30 EDT" },
+    { "name": "a window across the spring change is an hour shorter", "calendar": "madrid-sundays", "start": "2026-03-28T23:00:00Z", "minutes": 1380, "expected": "2026-03-29T22:00:00Z", "note": "Sun 29 Mar 00:00 CET → 24:00 CEST is 23 real hours" },
+    { "name": "business minutes run in real time through the skipped hour", "calendar": "madrid-sundays", "start": "2026-03-29T00:30:00Z", "minutes": 60, "expected": "2026-03-29T01:30:00Z", "note": "01:30 CET + 60 → 03:30 CEST" },
+    { "name": "a window across the autumn change is an hour longer", "calendar": "madrid-sundays", "start": "2026-10-24T22:00:00Z", "minutes": 1500, "expected": "2026-10-25T23:00:00Z", "note": "Sun 25 Oct 00:00 CEST → 24:00 CET is 25 real hours" },
+    { "name": "window opening in the repeated hour uses its first occurrence", "calendar": "madrid-night-shift", "start": "2026-10-24T12:00:00Z", "minutes": 1, "expected": "2026-10-25T00:31:00Z", "note": "Sun 25 Oct 02:30 happens twice; the first is 02:30 CEST = 00:30 UTC" },
+    { "name": "window opening in the skipped hour starts just as far after it", "calendar": "madrid-night-shift", "start": "2026-03-28T12:00:00Z", "minutes": 1, "expected": "2026-03-29T01:31:00Z", "note": "Sun 29 Mar 02:30 does not exist; read with the CET offset it is 01:30 UTC = 03:30 CEST" },
+    { "name": "the shortened night window ends at 04:00 CEST", "calendar": "madrid-night-shift", "start": "2026-03-28T12:00:00Z", "minutes": 30, "expected": "2026-03-29T02:00:00Z", "note": "02:30–04:00 lasts 30 real minutes that night" },
+    { "name": "the shortened night window is used up", "calendar": "madrid-night-shift", "start": "2026-03-28T12:00:00Z", "minutes": 31, "expected": "2026-04-01T08:01:00Z", "note": "30 min on Sun 29 Mar, then Wed 1 Apr 10:00 CEST = 08:00 UTC + 1" },
+    { "name": "zero minutes is the start itself", "calendar": "madrid-office", "start": "2026-11-21T11:00:00Z", "minutes": 0, "expected": "2026-11-21T11:00:00Z", "note": "nothing to add, even outside hours" },
+    { "name": "round-the-clock calendar is plain arithmetic", "calendar": "utc-always", "start": "2026-01-01T00:00:00Z", "minutes": 1440, "expected": "2026-01-02T00:00:00Z", "note": "" }
+  ],
+  "between": [
+    { "name": "glossary example counted back", "calendar": "madrid-office", "from": "2026-11-20T16:30:00Z", "to": "2026-11-23T11:30:00Z", "expectedMinutes": 240 },
+    { "name": "a weekend has no business minutes", "calendar": "madrid-office", "from": "2026-11-21T09:00:00Z", "to": "2026-11-22T19:00:00Z", "expectedMinutes": 0 },
+    { "name": "same instant", "calendar": "madrid-office", "from": "2026-11-23T10:00:00Z", "to": "2026-11-23T10:00:00Z", "expectedMinutes": 0 },
+    { "name": "a full week with a holiday", "calendar": "madrid-office", "from": "2026-12-07T00:00:00Z", "to": "2026-12-14T00:00:00Z", "expectedMinutes": 2160 },
+    { "name": "split day", "calendar": "new-york-split", "from": "2026-11-23T05:00:00Z", "to": "2026-11-24T05:00:00Z", "expectedMinutes": 480 },
+    { "name": "23-hour Sunday", "calendar": "madrid-sundays", "from": "2026-03-28T12:00:00Z", "to": "2026-03-30T12:00:00Z", "expectedMinutes": 1380 },
+    { "name": "25-hour Sunday", "calendar": "madrid-sundays", "from": "2026-10-24T12:00:00Z", "to": "2026-10-26T12:00:00Z", "expectedMinutes": 1500 },
+    { "name": "night shift on the spring night", "calendar": "madrid-night-shift", "from": "2026-03-28T00:00:00Z", "to": "2026-03-30T00:00:00Z", "expectedMinutes": 30 },
+    { "name": "night shift on the autumn night", "calendar": "madrid-night-shift", "from": "2026-10-24T00:00:00Z", "to": "2026-10-26T00:00:00Z", "expectedMinutes": 150 }
+  ],
+  "clock": [
+    {
+      "name": "running clock across a weekend",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [{ "op": "start", "at": "2026-11-20T16:30:00Z" }],
+      "at": "2026-11-23T08:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 30, "remainingMinutes": 210, "dueAt": "2026-11-23T11:30:00Z", "breached": false }
+    },
+    {
+      "name": "paused while waiting on the customer: no due time, nothing consumed",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [
+        { "op": "start", "at": "2026-11-23T08:00:00Z" },
+        { "op": "pause", "at": "2026-11-23T09:00:00Z" }
+      ],
+      "at": "2026-11-23T15:00:00Z",
+      "expected": { "state": "paused", "consumedMinutes": 60, "remainingMinutes": 180, "dueAt": null, "breached": false }
+    },
+    {
+      "name": "resumed the next day picks up where it paused",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [
+        { "op": "start", "at": "2026-11-23T08:00:00Z" },
+        { "op": "pause", "at": "2026-11-23T09:00:00Z" },
+        { "op": "resume", "at": "2026-11-24T13:00:00Z" }
+      ],
+      "at": "2026-11-24T13:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 60, "remainingMinutes": 180, "dueAt": "2026-11-24T16:00:00Z", "breached": false }
+    },
+    {
+      "name": "two pauses add up",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [
+        { "op": "start", "at": "2026-11-23T08:00:00Z" },
+        { "op": "pause", "at": "2026-11-23T08:45:00Z" },
+        { "op": "resume", "at": "2026-11-23T12:00:00Z" },
+        { "op": "pause", "at": "2026-11-23T12:30:00Z" },
+        { "op": "resume", "at": "2026-11-25T08:00:00Z" }
+      ],
+      "at": "2026-11-25T08:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 75, "remainingMinutes": 165, "dueAt": "2026-11-25T10:45:00Z", "breached": false }
+    },
+    {
+      "name": "breached one hour after due",
+      "calendar": "madrid-office",
+      "targetMinutes": 60,
+      "steps": [{ "op": "start", "at": "2026-11-23T08:00:00Z" }],
+      "at": "2026-11-23T10:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 120, "remainingMinutes": -60, "dueAt": "2026-11-23T09:00:00Z", "breached": true }
+    },
+    {
+      "name": "due at closing and still unanswered after hours is breached",
+      "calendar": "madrid-office",
+      "targetMinutes": 30,
+      "steps": [{ "op": "start", "at": "2026-11-20T16:30:00Z" }],
+      "at": "2026-11-20T17:30:00Z",
+      "expected": { "state": "running", "consumedMinutes": 30, "remainingMinutes": 0, "dueAt": "2026-11-20T17:00:00Z", "breached": true }
+    },
+    {
+      "name": "answered in time: stopped clock keeps its consumed time",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [
+        { "op": "start", "at": "2026-11-23T08:00:00Z" },
+        { "op": "stop", "at": "2026-11-23T08:45:00Z" }
+      ],
+      "at": "2026-11-30T08:00:00Z",
+      "expected": { "state": "stopped", "consumedMinutes": 45, "remainingMinutes": 195, "dueAt": null, "breached": false }
+    },
+    {
+      "name": "reopened ticket continues from consumed time, not from zero",
+      "calendar": "madrid-office",
+      "targetMinutes": 1080,
+      "steps": [
+        { "op": "start", "at": "2026-11-23T08:00:00Z" },
+        { "op": "stop", "at": "2026-11-23T17:00:00Z" },
+        { "op": "restart", "at": "2026-11-25T08:00:00Z" }
+      ],
+      "at": "2026-11-25T08:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 540, "remainingMinutes": 540, "dueAt": "2026-11-25T17:00:00Z", "breached": false }
+    },
+    {
+      "name": "pause across the spring change",
+      "calendar": "madrid-office",
+      "targetMinutes": 240,
+      "steps": [
+        { "op": "start", "at": "2026-03-27T15:00:00Z" },
+        { "op": "pause", "at": "2026-03-27T16:00:00Z" },
+        { "op": "resume", "at": "2026-03-30T07:00:00Z" }
+      ],
+      "at": "2026-03-30T07:00:00Z",
+      "expected": { "state": "running", "consumedMinutes": 60, "remainingMinutes": 180, "dueAt": "2026-03-30T10:00:00Z", "breached": false }
+    }
+  ]
+}

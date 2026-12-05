@@ -1,5 +1,6 @@
 import type { MessageListResponse, TicketDetail, TicketMessage } from "@helpharbor/contracts";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { ApiRead } from "@/lib/ticket-api";
 import {
   audienceLabel,
@@ -17,6 +18,8 @@ interface Props {
   ticket: ApiRead<TicketDetail> | null;
   messages: ApiRead<MessageListResponse> | null;
   timeZone: string;
+  /** Reply composer, shown under the conversation once the ticket has loaded. */
+  composer?: ReactNode;
 }
 
 const FILTERS: ReadonlyArray<{ show: MessageFilter; label: string }> = [
@@ -56,7 +59,7 @@ function Message({ message, timeZone }: { message: TicketMessage; timeZone: stri
   );
 }
 
-export function Conversation({ state, ticket, messages, timeZone }: Props) {
+export function Conversation({ state, ticket, messages, timeZone, composer }: Props) {
   if (!state.ticket || !ticket) {
     return (
       <section className="pane pane--wide" aria-labelledby="conversation-heading">
@@ -124,6 +127,8 @@ export function Conversation({ state, ticket, messages, timeZone }: Props) {
           <Link href={consoleHref({ ...state, messages: messages.data.nextCursor })}>Later messages</Link>
         ) : null}
       </nav>
+
+      {composer}
     </section>
   );
 }

@@ -56,6 +56,8 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `INBOUND_WEBHOOK_SECRET` | API | empty | HMAC secret of the simulated mail provider, at least 32 characters; empty disables the inbound webhook (503). See `docs/tickets-and-inbound.md` |
 | `INBOUND_EMAIL_DOMAIN` | API | `inbound.helpharbor.example` | Workspace inbound addresses are `<slug>@<domain>`; ticket replies use `<slug>+<reply token>@<domain>` |
 | `INBOUND_SIGNATURE_TOLERANCE_SECONDS` | API | `300` | Signed webhook requests further than this from the server clock are refused |
+| `TICKET_REOPEN_WINDOW_DAYS` | API | `7` | Days after a ticket is solved during which staff may reopen it (0–90) |
+| `SLA_BREACH_CHECK_SECONDS` | API | `60` (`0` under `NODE_ENV=test`) | Seconds between SLA breach checks, run as a BullMQ job scheduler on `REDIS_URL`; `0` turns the job off (0–3600) |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |
@@ -97,6 +99,8 @@ The seed also writes 400 tickets (Acme Cloud 180, Globex Hosting 140, Tidewater 
 - Re-running the seed reports `0 inserted, 0 updated` and the same digest. The seed reads the documents back after writing and fails if their digest differs from the generated one; a synthetic document edited by hand is put back.
 - The ticket counter of each workspace is raised to at least the highest synthetic number, so mail received later continues at #181, #141 and #81.
 - The seed refuses to run when a workspace already has tickets or customers it did not create with the same numbers or emails, so it never overwrites real conversations. Seed a fresh database instead.
+
+Each workspace also gets three starter macros (`apps/api/src/seed/demo-macros.ts`): "Invoice download steps", "Escalated to engineering" (internal note) and "Resolved, closing the loop". They are inserted once; later runs report them as unchanged and keep any edits a lead made. See [macros](ticket-lifecycle-and-macros.md#macros).
 
 ## End-to-end tests
 

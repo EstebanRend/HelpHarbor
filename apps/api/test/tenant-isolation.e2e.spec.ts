@@ -46,6 +46,7 @@ const PERSONA_ROWS: Record<string, Permission> = {
   "Read tenant tickets": "tickets:read",
   "Public reply / internal note": "tickets:reply",
   "Reassign to others, change priority": "tickets:assign_others",
+  "Create, edit and delete shared macros": "macros:manage",
   "Edit calendar and SLA policies": "sla:manage",
   "Create KB drafts": "kb:draft",
   "Publish KB articles": "kb:publish",

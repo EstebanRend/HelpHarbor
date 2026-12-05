@@ -18,6 +18,6 @@ describe("navigationFor", () => {
 
   it("links only to pages that exist", () => {
     const linked = navigationFor("admin").filter((item) => item.available).map((item) => item.href);
-    expect(linked).toEqual(["/console", "/settings/members"]);
+    expect(linked).toEqual(["/console", "/settings/sla", "/settings/members"]);
   });
 });

@@ -19,6 +19,7 @@ function fakeCollection() {
     findOne: record("findOne"),
     countDocuments: record("countDocuments"),
     insertOne: record("insertOne"),
+    insertMany: record("insertMany"),
     updateOne: record("updateOne"),
     findOneAndUpdate: record("findOneAndUpdate"),
     deleteOne: record("deleteOne"),
@@ -40,8 +41,10 @@ describe("TenantScopedCollection", () => {
     await scoped.deleteOne({ tenantId });
     scoped.aggregate([{ $match: { tenantId } }, { $limit: 1 }]);
     await scoped.findOneAndUpdate({ tenantId, body: "x" }, { $set: { body: "y" } }, { returnDocument: "after" });
+    await scoped.insertMany([{ _id: new ObjectId(), tenantId, body: "a" }, { _id: new ObjectId(), tenantId, body: "b" }]);
     expect(calls).toEqual([
       "find", "findOne", "countDocuments", "insertOne", "updateOne", "deleteOne", "aggregate", "findOneAndUpdate",
+      "insertMany",
     ]);
   });
 
@@ -69,6 +72,9 @@ describe("TenantScopedCollection", () => {
   it("rejects inserts without a tenant", () => {
     const { scoped } = fakeCollection();
     expect(() => scoped.insertOne({ body: "x" } as never)).toThrow(MissingTenantScopeError);
+    expect(() =>
+      scoped.insertMany([{ _id: new ObjectId(), tenantId: new ObjectId(), body: "ok" }, { body: "x" } as never]),
+    ).toThrow(MissingTenantScopeError);
   });
 
   it("does not let an update move a document to another tenant", () => {
