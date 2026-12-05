@@ -5,16 +5,37 @@ import {
   type SlaPolicyInput,
   type TicketPriority,
 } from "@helpharbor/contracts";
-import { calendarIssues, InvalidCalendarError, SlaHorizonError } from "@helpharbor/sla-engine";
+import { calendarIssues, ClockError, InvalidCalendarError, SlaHorizonError } from "@helpharbor/sla-engine";
 import { type ClientSession, type Db, MongoServerError, ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
 import { MONGO_DB } from "../database/database.module";
-import { Collections, type SlaCalendarDoc, type SlaPolicyDoc, type TicketSlaDoc } from "../database/documents";
+import {
+  Collections,
+  type EventActor,
+  type SlaBreachDoc,
+  type SlaCalendarDoc,
+  type SlaPolicyDoc,
+  type TicketDoc,
+  type TicketEventDoc,
+  type TicketSlaDoc,
+} from "../database/documents";
 import { TenantScopedCollection } from "../database/tenant-scoped-collection";
 import { ApiError } from "../http/api-error";
-import { normalizeCalendar, sameCalendar, ticketSlaTerms, toSlaCalendar, toSlaPolicy } from "./sla-terms";
+import { advanceSla, type Breach, type SlaAdvance, type SlaChange, retargetSla } from "./sla-clocks";
+import { normalizeCalendar, sameCalendar, ticketSlaTerms, toEngineCalendar, toSlaCalendar, toSlaPolicy } from "./sla-terms";
 
 const DUPLICATE_KEY = 11000;
+
+/** What a ticket change does to its SLA, for the caller to write in the same transaction. */
+export interface SlaOutcome {
+  set: { sla: TicketSlaDoc; slaNextCheckAt: Date | null };
+  /** `sla.retargeted` and `sla.breached` ticket events; already-recorded breaches are left out. */
+  events: TicketEventDoc[];
+  /** Breaches recorded (inserted) by this change. */
+  breaches: SlaBreachDoc[];
+}
+
+export type SlaTicketChange = { kind: "clocks"; changes: SlaChange[] } | { kind: "priority"; priority: TicketPriority };
 
 export interface Saved<T> {
   doc: T;
@@ -33,14 +54,20 @@ export class SlaService {
   private readonly logger = new Logger("Sla");
   private readonly calendars: TenantScopedCollection<SlaCalendarDoc>;
   private readonly policies: TenantScopedCollection<SlaPolicyDoc>;
+  private readonly breaches: TenantScopedCollection<SlaBreachDoc>;
 
   constructor(@Inject(MONGO_DB) db: Db) {
+    this.breaches = new TenantScopedCollection(db.collection<SlaBreachDoc>(Collections.slaBreaches));
     this.calendars = new TenantScopedCollection(db.collection<SlaCalendarDoc>(Collections.slaCalendars));
     this.policies = new TenantScopedCollection(db.collection<SlaPolicyDoc>(Collections.slaPolicies));
   }
 
   currentCalendar(tenantId: ObjectId, session?: ClientSession): Promise<SlaCalendarDoc | null> {
     return this.calendars.findOne({ tenantId }, { sort: { version: -1 }, session });
+  }
+
+  calendarVersion(tenantId: ObjectId, version: number, session?: ClientSession): Promise<SlaCalendarDoc | null> {
+    return this.calendars.findOne({ tenantId, version }, { session });
   }
 
   currentPolicy(tenantId: ObjectId, priority: TicketPriority, session?: ClientSession): Promise<SlaPolicyDoc | null> {
@@ -168,6 +195,110 @@ export class SlaService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The SLA side of a ticket change at `at`, read and written inside the
+   * caller's transaction: clocks moved on the ticket's own calendar version,
+   * breaches that happened before the change recorded once, and (for a
+   * priority change) targets taken from the new priority's current policy.
+   * Null when the ticket has no SLA terms or its calendar can no longer be used.
+   */
+  async applyTicketChange(
+    ticket: TicketDoc,
+    change: SlaTicketChange,
+    at: Date,
+    actor: EventActor,
+    detectedBy: SlaBreachDoc["detectedBy"],
+    session: ClientSession,
+  ): Promise<SlaOutcome | null> {
+    const sla = ticket.sla;
+    if (!sla) return null;
+    const calendar = await this.calendarVersion(ticket.tenantId, sla.calendarVersion, session);
+    if (!calendar) {
+      this.logger.warn(`ticket ${ticket._id.toHexString()} points at missing calendar v${sla.calendarVersion}; SLA unchanged`);
+      return null;
+    }
+    const policy = change.kind === "priority" ? await this.currentPolicy(ticket.tenantId, change.priority, session) : null;
+    let advance: SlaAdvance;
+    try {
+      const engineCalendar = toEngineCalendar(calendar);
+      advance = policy
+        ? retargetSla(engineCalendar, sla, policy, at)
+        : advanceSla(engineCalendar, sla, change.kind === "clocks" ? change.changes : [], at);
+    } catch (error) {
+      if (error instanceof InvalidCalendarError || error instanceof SlaHorizonError || error instanceof ClockError) {
+        this.logger.warn(`SLA of ticket ${ticket._id.toHexString()} unchanged (${error.message})`);
+        return null;
+      }
+      throw error;
+    }
+
+    const events: TicketEventDoc[] = [];
+    if (policy && (policy.priority !== sla.priority || policy.version !== sla.policyVersion)) {
+      events.push({
+        _id: new ObjectId(),
+        tenantId: ticket.tenantId,
+        ticketId: ticket._id,
+        type: "sla.retargeted",
+        actor,
+        at,
+        payload: {
+          from: sla.priority,
+          to: policy.priority,
+          fromPolicyVersion: sla.policyVersion,
+          toPolicyVersion: policy.version,
+          firstResponseMins: policy.firstResponseMins,
+          resolutionMins: policy.resolutionMins,
+        },
+      });
+    }
+    const recorded = await this.recordBreaches(ticket, sla, advance.breaches, at, detectedBy, session);
+    for (const breach of recorded) {
+      events.push({
+        _id: new ObjectId(),
+        tenantId: ticket.tenantId,
+        ticketId: ticket._id,
+        type: "sla.breached",
+        actor: { type: "system" },
+        at: breach.breachedAt,
+        payload: { to: breach.target, targetMins: breach.targetMins, detectedAt: at, reason: detectedBy },
+      });
+    }
+    return { set: { sla: advance.sla, slaNextCheckAt: advance.nextCheckAt }, events, breaches: recorded };
+  }
+
+  /** Inserts breach rows not recorded yet; rows already there (e.g. from before clocks were stored) are skipped. */
+  private async recordBreaches(
+    ticket: TicketDoc,
+    terms: TicketSlaDoc,
+    breaches: Breach[],
+    at: Date,
+    detectedBy: SlaBreachDoc["detectedBy"],
+    session: ClientSession,
+  ): Promise<SlaBreachDoc[]> {
+    if (breaches.length === 0) return [];
+    const existing = await this.breaches
+      .find({ tenantId: ticket.tenantId, ticketId: ticket._id }, { projection: { target: 1 }, session })
+      .toArray();
+    const known = new Set(existing.map((row) => row.target));
+    const docs: SlaBreachDoc[] = breaches
+      .filter((breach) => !known.has(breach.target))
+      .map((breach) => ({
+        _id: new ObjectId(),
+        tenantId: ticket.tenantId,
+        ticketId: ticket._id,
+        target: breach.target,
+        priority: terms.priority,
+        policyVersion: terms.policyVersion,
+        calendarVersion: terms.calendarVersion,
+        targetMins: breach.targetMins,
+        breachedAt: breach.breachedAt,
+        detectedAt: at,
+        detectedBy,
+      }));
+    if (docs.length > 0) await this.breaches.insertMany(docs, { session });
+    return docs;
   }
 
   private calendarConflict(current: SlaCalendarDoc | null): ApiError {

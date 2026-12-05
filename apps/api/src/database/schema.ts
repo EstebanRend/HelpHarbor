@@ -6,6 +6,7 @@ import {
   MessageKindSchema,
   RoleSchema,
   SLA_HOLIDAYS_MAX,
+  SLA_TARGETS,
   SLA_TARGET_MAX_MINUTES,
   SLA_WEEKDAYS,
   SLA_WINDOWS_PER_DAY_MAX,
@@ -28,6 +29,26 @@ const nullableObjectId = { bsonType: ["objectId", "null"] };
 const plainObject = { bsonType: "object" };
 const positiveInt = { bsonType: ["int", "long"], minimum: 1 };
 const targetMinutes = { bsonType: ["int", "long"], minimum: 1, maximum: SLA_TARGET_MAX_MINUTES };
+const slaTarget = {
+  bsonType: "object",
+  required: ["targetMins", "clock", "dueAt", "breachedAt"],
+  additionalProperties: false,
+  properties: {
+    targetMins: targetMinutes,
+    clock: {
+      bsonType: "object",
+      required: ["state", "consumedMs", "since"],
+      additionalProperties: false,
+      properties: {
+        state: { enum: ["running", "paused", "stopped"] },
+        consumedMs: { bsonType: ["int", "long", "double"], minimum: 0 },
+        since: date,
+      },
+    },
+    dueAt: { bsonType: ["date", "null"] },
+    breachedAt: { bsonType: ["date", "null"] },
+  },
+};
 const wallTime = { bsonType: "string", pattern: "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$" };
 const dayWindows = {
   bsonType: "array",
@@ -185,8 +206,11 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
               startedAt: date,
               firstResponseDueAt: date,
               resolutionDueAt: date,
+              firstResponse: slaTarget,
+              resolution: slaTarget,
             },
           },
+          slaNextCheckAt: { bsonType: ["date", "null"] },
           version: { bsonType: ["int", "long"], minimum: 1 },
           createdAt: date,
           updatedAt: date,
@@ -200,6 +224,12 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       // Queue views: status filter, then newest activity first with _id as the tie-breaker.
       { key: { tenantId: 1, status: 1, lastActivityAt: -1, _id: -1 }, name: "tenant_status_activity" },
       { key: { tenantId: 1, assigneeId: 1, status: 1, lastActivityAt: -1, _id: -1 }, name: "tenant_assignee_activity" },
+      // Breach-check job: tickets whose earliest open SLA due time has passed.
+      {
+        key: { tenantId: 1, slaNextCheckAt: 1 },
+        name: "tenant_sla_next_check",
+        partialFilterExpression: { slaNextCheckAt: { $type: "date" } },
+      },
     ],
   },
   [Collections.messages]: {
@@ -280,7 +310,7 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         required: ["tenantId", "type", "aggregateId", "payload", "createdAt", "publishedAt"],
         properties: {
           tenantId: objectId,
-          type: { enum: ["ticket.created", "ticket.updated", "message.created"] },
+          type: { enum: ["ticket.created", "ticket.updated", "message.created", "sla.breached"] },
           aggregateId: objectId,
           payload: plainObject,
           createdAt: date,
@@ -364,6 +394,34 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       },
     },
     indexes: [{ key: { tenantId: 1, priority: 1, version: -1 }, name: "tenant_priority_version_unique", unique: true }],
+  },
+  // Append-only; the unique index is what makes each breach recorded exactly once.
+  [Collections.slaBreaches]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "ticketId", "target", "priority", "policyVersion", "calendarVersion", "targetMins",
+          "breachedAt", "detectedAt", "detectedBy",
+        ],
+        properties: {
+          tenantId: objectId,
+          ticketId: objectId,
+          target: { enum: [...SLA_TARGETS] },
+          priority: { enum: [...TicketPrioritySchema.options] },
+          policyVersion: positiveInt,
+          calendarVersion: positiveInt,
+          targetMins: targetMinutes,
+          breachedAt: date,
+          detectedAt: date,
+          detectedBy: { enum: ["job", "command"] },
+        },
+      },
+    },
+    indexes: [
+      { key: { tenantId: 1, ticketId: 1, target: 1 }, name: "tenant_ticket_target_unique", unique: true },
+      { key: { tenantId: 1, breachedAt: -1 }, name: "tenant_breached_at" },
+    ],
   },
 };
 

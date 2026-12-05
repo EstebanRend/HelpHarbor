@@ -9,7 +9,7 @@ Terms used by the SLA engine, the API and the UI. When code and this page disagr
 | **Holiday** | A local date on which the calendar has no business windows. |
 | **Business minute** | One minute that falls inside a business window. SLA targets are counted in business minutes. |
 | **SLA policy** | Per-priority targets for a tenant: `firstResponseMins` and `resolutionMins`. Each change creates a new policy `version`. |
-| **Policy snapshot** | The policy version copied onto a ticket when its clock starts. Later policy changes never rewrite existing tickets. |
+| **Policy snapshot** | The policy version copied onto a ticket when its clock starts. Later policy changes never rewrite existing tickets; only a priority change moves a ticket to that priority's current policy (re-targeting). |
 | **Start instant** | The UTC instant a ticket was received; the clock counts from here. |
 | **Due time** | Start instant plus N business minutes, computed in the tenant's timezone and stored in UTC (`firstResponseDueAt`, `resolutionDueAt`). |
 | **First response** | The first **public** message from an agent. Internal notes and drafts do not count. |

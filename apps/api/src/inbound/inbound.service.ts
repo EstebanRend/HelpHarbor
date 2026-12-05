@@ -5,6 +5,7 @@ import { APP_CONFIG, type AppConfig } from "../config/env";
 import { MONGO_CLIENT } from "../database/database.module";
 import type { CustomerDoc, MessageDoc, TicketDoc } from "../database/documents";
 import { ApiError } from "../http/api-error";
+import { nextCheckAt, type SlaChange, slaTargetsOf } from "../sla/sla-clocks";
 import { SlaService } from "../sla/sla.service";
 import { TenancyRepository } from "../tenants/tenancy.repository";
 import { newReplyToken } from "../tickets/reply-token";
@@ -285,6 +286,7 @@ export class InboundService {
       followUpOfTicketId: followUpOf?._id ?? null,
       messageCount: 1,
       sla,
+      slaNextCheckAt: sla ? nextCheckAt(slaTargetsOf(sla)) : null,
       version: 1,
       createdAt: now,
       updatedAt: now,
@@ -339,12 +341,15 @@ export class InboundService {
     session: ClientSession,
   ): Promise<TicketDoc> {
     const nextStatus = ticket.status === "pending_customer" || ticket.status === "solved" ? "open" : ticket.status;
+    // Waiting on the customer paused the clocks; their reply runs them again (and reopening restarts resolution).
+    const changes: SlaChange[] = nextStatus !== ticket.status ? [{ kind: "status", from: ticket.status, to: nextStatus }] : [];
+    const sla = await this.sla.applyTicketChange(ticket, { kind: "clocks", changes }, now, actor, "command", session);
     const updated = await this.store.tickets.findOneAndUpdate(
       { tenantId, _id: ticket._id },
       {
         $inc: { version: 1, messageCount: 1 },
         $max: { lastActivityAt: occurredAt },
-        $set: { status: nextStatus, updatedAt: now },
+        $set: { status: nextStatus, updatedAt: now, ...sla?.set },
       },
       { returnDocument: "after", session },
     );
@@ -364,6 +369,7 @@ export class InboundService {
         { session },
       );
     }
+    if (sla && sla.events.length > 0) await this.store.events.insertMany(sla.events, { session });
     await this.store.outbox.insertOne(
       {
         _id: new ObjectId(),

@@ -40,18 +40,37 @@ describe("SLA contracts", () => {
     expect(slaPolicyEtag("urgent", 3)).toBe('"sla-policy.urgent.3"');
   });
 
-  it("describes a ticket's SLA snapshot", () => {
+  it("describes a ticket's SLA snapshot with a live clock per target", () => {
+    const snapshot = {
+      priority: "high",
+      policyVersion: 2,
+      calendarVersion: 1,
+      firstResponseMins: 240,
+      resolutionMins: 1440,
+      startedAt: "2026-11-20T16:30:00.000Z",
+      firstResponseDueAt: "2026-11-23T11:30:00.000Z",
+      resolutionDueAt: "2026-11-25T16:30:00.000Z",
+      firstResponse: {
+        targetMins: 240,
+        state: "stopped",
+        consumedMs: 5_400_000,
+        since: "2026-11-23T09:00:00.000Z",
+        dueAt: null,
+      },
+      resolution: {
+        targetMins: 1440,
+        state: "paused",
+        consumedMs: 7_200_000,
+        since: "2026-11-23T10:00:00.000Z",
+        dueAt: null,
+      },
+    };
+    expect(TicketSlaSchema.safeParse(snapshot).success).toBe(true);
+    // The clocks are part of the contract, not optional extras.
+    const { resolution: _omitted, ...withoutResolution } = snapshot;
+    expect(TicketSlaSchema.safeParse(withoutResolution).success).toBe(false);
     expect(
-      TicketSlaSchema.safeParse({
-        priority: "high",
-        policyVersion: 2,
-        calendarVersion: 1,
-        firstResponseMins: 240,
-        resolutionMins: 1440,
-        startedAt: "2026-11-20T16:30:00.000Z",
-        firstResponseDueAt: "2026-11-23T11:30:00.000Z",
-        resolutionDueAt: "2026-11-25T16:30:00.000Z",
-      }).success,
-    ).toBe(true);
+      TicketSlaSchema.safeParse({ ...snapshot, firstResponse: { ...snapshot.firstResponse, state: "expired" } }).success,
+    ).toBe(false);
   });
 });

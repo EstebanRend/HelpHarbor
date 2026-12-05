@@ -1,6 +1,7 @@
 import type { TicketListResponse } from "@helpharbor/contracts";
 import Link from "next/link";
 import type { ApiRead } from "@/lib/ticket-api";
+import { QueueSlaBadge } from "./sla-badge";
 import { PRIORITY_LABELS, QUEUE_VIEWS, STATUS_LABELS, consoleHref, formatAge, type ConsoleState } from "@/lib/tickets";
 
 interface Props {
@@ -52,6 +53,7 @@ export function TicketQueue({ state, queue, workspaceName, timeZone, now }: Prop
                       {ticket.priority === "high" || ticket.priority === "urgent" ? (
                         <span className={`priority priority--${ticket.priority}`}>{PRIORITY_LABELS[ticket.priority]}</span>
                       ) : null}
+                      <QueueSlaBadge sla={ticket.sla} now={now} />
                       <time className="ticket-row__age" dateTime={ticket.lastActivityAt}>
                         {formatAge(ticket.lastActivityAt, now, timeZone)}
                       </time>

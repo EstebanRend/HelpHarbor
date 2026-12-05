@@ -17,6 +17,8 @@ import { APP_CONFIG, type AppConfig } from "../config/env";
 import { MONGO_CLIENT } from "../database/database.module";
 import type { EventActor, MessageDoc, TicketDoc, TicketEventDoc } from "../database/documents";
 import { ApiError } from "../http/api-error";
+import type { SlaChange } from "../sla/sla-clocks";
+import { SlaService } from "../sla/sla.service";
 import { TenancyRepository } from "../tenants/tenancy.repository";
 import { effectiveSolvedAt, type IfMatch, toTicketDetail, toTicketMessage, type TicketRules } from "./presenters";
 import { TicketStore } from "./ticket-store";
@@ -103,6 +105,7 @@ export class TicketCommandsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly store: TicketStore,
     private readonly tenancy: TenancyRepository,
+    private readonly sla: SlaService,
   ) {}
 
   rules(now: Date): TicketRules {
@@ -247,7 +250,13 @@ export class TicketCommandsService {
     };
     await this.store.messages.insertOne(message, { session });
 
-    const set: Partial<TicketDoc> = { status: nextStatus, updatedAt: now };
+    const actor: EventActor = { type: "user", id: auth.user._id };
+    const slaChanges: SlaChange[] = [];
+    if (isPublic && !ticket.firstRespondedAt) slaChanges.push({ kind: "first_public_reply" });
+    if (nextStatus !== ticket.status) slaChanges.push({ kind: "status", from: ticket.status, to: nextStatus });
+    const sla = await this.sla.applyTicketChange(ticket, { kind: "clocks", changes: slaChanges }, now, actor, "command", session);
+
+    const set: Partial<TicketDoc> = { status: nextStatus, updatedAt: now, ...sla?.set };
     if (isPublic && !ticket.firstRespondedAt) set.firstRespondedAt = now;
     if (nextStatus === "solved" && ticket.status !== "solved") set.solvedAt = now;
     const updated = await this.store.tickets.findOneAndUpdate(
@@ -257,7 +266,6 @@ export class TicketCommandsService {
     );
     if (!updated) throw new StaleVersion();
 
-    const actor: EventActor = { type: "user", id: auth.user._id };
     const events: TicketEventDoc[] = [
       this.event(tenantId, ticketId, isPublic ? "message.sent" : "note.added", actor, now, {
         messageId: message._id,
@@ -273,6 +281,7 @@ export class TicketCommandsService {
         }),
       );
     }
+    if (sla) events.push(...sla.events);
     await this.store.events.insertMany(events, { session });
     await this.store.outbox.insertMany(
       [
@@ -356,6 +365,25 @@ export class TicketCommandsService {
     // Nothing differs from the current ticket: no new version, no history.
     if (events.length === 0) return ticket;
 
+    // SLA: a new priority takes that priority's current targets, then a status change moves the clocks.
+    let slaTicket = ticket;
+    if (set.priority !== undefined) {
+      const outcome = await this.sla.applyTicketChange(slaTicket, { kind: "priority", priority: set.priority }, now, actor, "command", session);
+      if (outcome) {
+        Object.assign(set, outcome.set);
+        events.push(...outcome.events);
+        slaTicket = { ...slaTicket, ...outcome.set };
+      }
+    }
+    if (set.status !== undefined) {
+      const changes: SlaChange[] = [{ kind: "status", from: ticket.status, to: set.status }];
+      const outcome = await this.sla.applyTicketChange(slaTicket, { kind: "clocks", changes }, now, actor, "command", session);
+      if (outcome) {
+        Object.assign(set, outcome.set);
+        events.push(...outcome.events);
+      }
+    }
+
     set.updatedAt = now;
     const updated = await this.store.tickets.findOneAndUpdate(
       { tenantId, _id: ticketId, version: expectedVersion },
@@ -374,7 +402,7 @@ export class TicketCommandsService {
         payload: {
           version: updated.version,
           status: updated.status,
-          changed: events.map((e) => e.type),
+          changed: [...new Set(events.map((e) => e.type))],
         },
         createdAt: now,
         publishedAt: null,

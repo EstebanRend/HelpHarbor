@@ -2,7 +2,7 @@
 
 **A multi-tenant support desk with an SLA engine and cited reply drafts.** HelpHarbor gives small software teams one shared queue where every ticket carries a deterministic SLA clock, agents can see when someone else is already replying, and suggested replies are built only from the team's own published knowledge-base articles.
 
-> **Status:** early development, following a 7-week roadmap (see below). Week 1 is in place: a pnpm + Turborepo workspace with a Next.js console placeholder, a NestJS API health endpoint, shared Zod contracts and a MongoDB + Redis Compose stack; tickets and the SLA engine come next. The project uses only synthetic companies, customers and tickets; inbound email is a simulated, signed webhook.
+> **Status:** early development, following a 7-week roadmap (see below). Weeks 1–3 are in place: workspace tenancy with session sign-in and role checks, signed inbound email that becomes threaded tickets, the agent queue and conversation view, replies, internal notes, macros and an audited status machine, and business-hours SLA clocks that pause, resume and re-target, with badges, a calendar editor and a breach-check job. Realtime presence comes next. The project uses only synthetic companies, customers and tickets; inbound email is a simulated, signed webhook.
 
 ## The problem
 

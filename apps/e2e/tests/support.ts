@@ -8,6 +8,7 @@ export const DEMO = {
   ana: "ana.agent@acme-cloud.example",
   pedro: "pedro.agent@acme-cloud.example",
   grace: "grace.admin@globex-hosting.example",
+  hugo: "hugo.lead@globex-hosting.example",
   omar: "omar.lead@tidewater-telecom.example",
   kenji: "kenji.agent@tidewater-telecom.example",
   lena: "lena.agent@tidewater-telecom.example",

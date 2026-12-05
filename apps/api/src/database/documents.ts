@@ -1,6 +1,7 @@
 import type {
   BusinessWindow,
   MacroVariable,
+  SlaTargetName,
   SlaWeekday,
   MessageAuthorType,
   ThreadMatch,
@@ -27,6 +28,7 @@ export const Collections = {
   macros: "macros",
   slaCalendars: "sla_calendars",
   slaPolicies: "sla_policies",
+  slaBreaches: "sla_breaches",
 } as const;
 
 export interface TenantDoc {
@@ -110,6 +112,12 @@ export interface TicketDoc {
   solvedAt?: Date | null;
   /** SLA terms copied when the ticket was received; absent/null when the workspace had no calendar or policy then. */
   sla?: TicketSlaDoc | null;
+  /**
+   * Earliest due time of a running SLA target not yet recorded as breached;
+   * null when nothing can breach until the clock changes. The breach-check job
+   * looks for tickets whose time has come.
+   */
+  slaNextCheckAt?: Date | null;
   /** Incremented on every change; the `ETag` and `If-Match` checks use it. */
   version: number;
   createdAt: Date;
@@ -166,7 +174,7 @@ export interface TicketEventDoc {
   payload: Record<string, unknown>;
 }
 
-export type OutboxEventType = "ticket.created" | "ticket.updated" | "message.created";
+export type OutboxEventType = "ticket.created" | "ticket.updated" | "message.created" | "sla.breached";
 
 /** Written in the same transaction as the change; a relay publishes it after commit (realtime, later). */
 export interface OutboxEventDoc {
@@ -199,7 +207,27 @@ export interface MacroDoc {
   updatedAt: Date;
 }
 
-/** Policy and calendar versions in force when a ticket was received, and the due times they gave. */
+/** One SLA clock as stored; `since` is the instant of the last change (running since / paused at / stopped at). */
+export interface SlaClockDoc {
+  state: "running" | "paused" | "stopped";
+  consumedMs: number;
+  since: Date;
+}
+
+export interface SlaTargetDoc {
+  targetMins: number;
+  clock: SlaClockDoc;
+  /** When a running clock reaches the target; null otherwise. */
+  dueAt: Date | null;
+  /**
+   * When the target was missed, once recorded (by a ticket command or the
+   * breach-check job, together with an `sla_breaches` row). Internal
+   * bookkeeping: never cleared, not part of the API representation.
+   */
+  breachedAt: Date | null;
+}
+
+/** Policy and calendar versions in force for a ticket, the due times first given, and the live clocks. */
 export interface TicketSlaDoc {
   priority: TicketPriority;
   policyVersion: number;
@@ -209,6 +237,30 @@ export interface TicketSlaDoc {
   startedAt: Date;
   firstResponseDueAt: Date;
   resolutionDueAt: Date;
+  /** Absent on tickets stored before clocks existed; read with `slaTargetsOf`. */
+  firstResponse?: SlaTargetDoc;
+  resolution?: SlaTargetDoc;
+}
+
+/**
+ * One missed SLA target of one ticket. The unique index on
+ * (tenantId, ticketId, target) makes recording a breach happen exactly once,
+ * however many checks or commands notice it.
+ */
+export interface SlaBreachDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  ticketId: ObjectId;
+  target: SlaTargetName;
+  priority: TicketPriority;
+  policyVersion: number;
+  calendarVersion: number;
+  targetMins: number;
+  /** The instant the target was reached without being met. */
+  breachedAt: Date;
+  /** When the breach was recorded, and by what. */
+  detectedAt: Date;
+  detectedBy: "job" | "command";
 }
 
 /**

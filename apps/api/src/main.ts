@@ -22,6 +22,8 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get<AppConfig>(APP_CONFIG);
   configureApp(app, config);
+  // SIGTERM/SIGINT close the BullMQ worker and the database connection cleanly.
+  app.enableShutdownHooks();
   // Idempotent: creates collections, validators and indexes before serving traffic.
   await ensureCollections(app.get(MONGO_DB));
   await app.listen(config.API_PORT);

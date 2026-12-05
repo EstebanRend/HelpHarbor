@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { Conversation } from "@/components/conversation";
 import { ReplyComposer } from "@/components/reply-composer";
+import { SlaSummary } from "@/components/sla-badge";
 import { TicketPropertiesForm } from "@/components/ticket-properties-form";
 import { TicketQueue } from "@/components/ticket-queue";
 import { TicketTimeline } from "@/components/ticket-timeline";
@@ -57,6 +58,7 @@ export default async function ConsolePage({ searchParams }: Props) {
   }
 
   const timeZone = active.tenant.timezone;
+  const now = new Date();
   const detail = ticket?.state === "ok" ? ticket.data : null;
   const team = assignees?.state === "ok" ? assignees.data.assignees : [];
   const names = new Map(team.map((a) => [a.userId, a.displayName]));
@@ -72,7 +74,7 @@ export default async function ConsolePage({ searchParams }: Props) {
       </AppHeader>
 
       <main id="main" className="console__panes">
-        <TicketQueue state={state} queue={queue} workspaceName={active.tenant.name} timeZone={timeZone} now={new Date()} />
+        <TicketQueue state={state} queue={queue} workspaceName={active.tenant.name} timeZone={timeZone} now={now} />
         <Conversation
           state={state}
           ticket={ticket}
@@ -133,9 +135,8 @@ export default async function ConsolePage({ searchParams }: Props) {
               ) : null}
               <dt>First response</dt>
               <dd>{detail.firstRespondedAt ? formatDateTime(detail.firstRespondedAt, timeZone) : <span className="muted">Not yet</span>}</dd>
-              <dt>First response due</dt>
-              <dd className="muted">SLA policies arrive in a later week</dd>
             </dl>
+            <SlaSummary sla={detail.sla} now={now} timeZone={timeZone} />
             <h3 className="pane__subheading">History</h3>
             <TicketTimeline timeline={timeline} names={names} currentUserId={session.user.id} timeZone={timeZone} />
             </>

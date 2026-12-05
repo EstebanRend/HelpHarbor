@@ -35,11 +35,18 @@ const EnvSchema = z.object({
   INBOUND_SIGNATURE_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   /** Days after a ticket is solved during which staff may reopen it; after that it can only be closed. */
   TICKET_REOPEN_WINDOW_DAYS: z.coerce.number().int().min(0).max(90).default(7),
+  /**
+   * Seconds between SLA breach checks (a BullMQ job scheduler on REDIS_URL);
+   * 0 turns the job off. Defaults to 60, and to 0 when NODE_ENV=test.
+   */
+  SLA_BREACH_CHECK_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
-export type AppConfig = Readonly<Omit<ParsedEnv, "COOKIE_SECURE"> & { COOKIE_SECURE: boolean }>;
+export type AppConfig = Readonly<
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS"> & { COOKIE_SECURE: boolean; SLA_BREACH_CHECK_SECONDS: number }
+>;
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
 
@@ -61,9 +68,10 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, ...rest } = result.data;
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, ...rest } = result.data;
   return Object.freeze({
     ...rest,
+    SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
     COOKIE_SECURE: COOKIE_SECURE === undefined ? rest.NODE_ENV === "production" : COOKIE_SECURE === "true",
   });
 }

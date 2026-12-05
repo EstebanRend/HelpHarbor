@@ -3,10 +3,12 @@ import {
   type SlaCalendar,
   type SlaCalendarInput,
   type SlaPolicy,
+  type SlaTarget,
   type TicketSla,
 } from "@helpharbor/contracts";
 import { addBusinessMinutes, type BusinessCalendar } from "@helpharbor/sla-engine";
-import type { SlaCalendarDoc, SlaPolicyDoc, TicketSlaDoc } from "../database/documents";
+import type { SlaCalendarDoc, SlaPolicyDoc, SlaTargetDoc, TicketSlaDoc } from "../database/documents";
+import { slaTargetsOf, withStartedClocks } from "./sla-clocks";
 
 /** The fields that make up a calendar's content, in a canonical form (windows by start, holidays sorted). */
 export type CalendarContent = Pick<SlaCalendarDoc, "timeZone" | "weekly" | "holidays">;
@@ -57,7 +59,7 @@ export function toSlaPolicy(doc: SlaPolicyDoc): SlaPolicy {
  */
 export function ticketSlaTerms(calendar: SlaCalendarDoc, policy: SlaPolicyDoc, startedAt: Date): TicketSlaDoc {
   const engineCalendar = toEngineCalendar(calendar);
-  return {
+  return withStartedClocks({
     priority: policy.priority,
     policyVersion: policy.version,
     calendarVersion: calendar.version,
@@ -66,10 +68,21 @@ export function ticketSlaTerms(calendar: SlaCalendarDoc, policy: SlaPolicyDoc, s
     startedAt,
     firstResponseDueAt: addBusinessMinutes(engineCalendar, startedAt, policy.firstResponseMins),
     resolutionDueAt: addBusinessMinutes(engineCalendar, startedAt, policy.resolutionMins),
+  });
+}
+
+function toSlaTarget(doc: SlaTargetDoc): SlaTarget {
+  return {
+    targetMins: doc.targetMins,
+    state: doc.clock.state,
+    consumedMs: doc.clock.consumedMs,
+    since: doc.clock.since.toISOString(),
+    dueAt: doc.dueAt?.toISOString() ?? null,
   };
 }
 
 export function toTicketSla(doc: TicketSlaDoc): TicketSla {
+  const targets = slaTargetsOf(doc);
   return {
     priority: doc.priority,
     policyVersion: doc.policyVersion,
@@ -79,5 +92,7 @@ export function toTicketSla(doc: TicketSlaDoc): TicketSla {
     startedAt: doc.startedAt.toISOString(),
     firstResponseDueAt: doc.firstResponseDueAt.toISOString(),
     resolutionDueAt: doc.resolutionDueAt.toISOString(),
+    firstResponse: toSlaTarget(targets.firstResponse),
+    resolution: toSlaTarget(targets.resolution),
   };
 }

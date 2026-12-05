@@ -57,6 +57,7 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `INBOUND_EMAIL_DOMAIN` | API | `inbound.helpharbor.example` | Workspace inbound addresses are `<slug>@<domain>`; ticket replies use `<slug>+<reply token>@<domain>` |
 | `INBOUND_SIGNATURE_TOLERANCE_SECONDS` | API | `300` | Signed webhook requests further than this from the server clock are refused |
 | `TICKET_REOPEN_WINDOW_DAYS` | API | `7` | Days after a ticket is solved during which staff may reopen it (0–90) |
+| `SLA_BREACH_CHECK_SECONDS` | API | `60` (`0` under `NODE_ENV=test`) | Seconds between SLA breach checks, run as a BullMQ job scheduler on `REDIS_URL`; `0` turns the job off (0–3600) |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |

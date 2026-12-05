@@ -246,5 +246,9 @@ export function describeTimelineEntry(
     case "ticket.assigned":
       if (entry.to === null) return `unassigned ${person(entry.from)}`;
       return entry.from === null ? `assigned ${person(entry.to)}` : `reassigned from ${person(entry.from)} to ${person(entry.to)}`;
+    case "sla.retargeted":
+      return `moved the SLA targets from the ${priority(entry.from)} to the ${priority(entry.to)} policy`;
+    case "sla.breached":
+      return entry.to === "firstResponse" ? "recorded a missed first-response target" : "recorded a missed resolution target";
   }
 }

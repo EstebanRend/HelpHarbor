@@ -1,6 +1,6 @@
 # Business-hours clock
 
-How HelpHarbor counts SLA time. The rules live in `packages/sla-engine`, a pure TypeScript package (no I/O, no dependencies beyond the runtime's `Intl` time-zone data) used by the API and, later, the breach-check worker. Terms are defined in the [glossary](glossary.md).
+How HelpHarbor counts SLA time. The rules live in `packages/sla-engine`, a pure TypeScript package (no I/O, no dependencies beyond the runtime's `Intl` time-zone data) used by the API, the breach-check job and the web app's due-time preview. Terms are defined in the [glossary](glossary.md).
 
 The expected results in [`packages/sla-engine/fixtures/golden.json`](../../packages/sla-engine/fixtures/golden.json) were worked out by hand from this page before the engine was written. If the engine and a golden case disagree, the engine is wrong unless this page changes in the same commit.
 
@@ -34,7 +34,7 @@ The expected results in [`packages/sla-engine/fixtures/golden.json`](../../packa
 
 A ticket's clock is `running`, `paused` or `stopped` and carries the business time consumed before its current running stretch:
 
-| Change | When (wired into ticket commands next) | Effect |
+| Change | When | Effect |
 |---|---|---|
 | `startClock(at)` | ticket received | running from `at`, nothing consumed |
 | `pauseClock` | status → `pending_customer` / `on_hold` | adds the stretch's business time, stops counting |
@@ -49,18 +49,76 @@ Changes must arrive in time order (`ClockError` otherwise); repeating a pause or
 - `dueAt` = start of the running stretch + (target − consumed before it), using rule 5. It is null while paused or stopped (it depends on when the clock runs again) and when the target was already exceeded before the current stretch.
 - `breached` = consumed > target, **or** a running clock past its `dueAt`. A ticket due at 18:00 and still unanswered at 18:30 is breached even though no business time passed after 18:00.
 
-## Snapshots
+## Formulas
+
+All durations are business milliseconds on the ticket's own calendar version; `B(a, b)` is the business time in `[a, b)` (rule 6) and `add(t, d)` is rule 5.
+
+| Quantity | Formula |
+|---|---|
+| consumed at `t` (running) | `consumedMs + B(since, t)` |
+| consumed (paused / stopped) | `consumedMs`, frozen at `since` |
+| due time (running, not yet used up) | `add(since, target − consumedMs)` |
+| due time (paused / stopped) | none |
+| breached at `t` | consumed at `t` > target, or running and `t` > due time |
+| breach instant | the due time it had; `t` itself when a priority change gives a target that is already used up |
+| next check | earliest due time of a running target with no recorded breach |
+
+Exactly at the due time is not a breach.
+
+## Snapshots and live clocks
 
 When a ticket is received, the API reads the workspace's current calendar version and the policy version for the ticket's priority inside the ingestion transaction and stores on the ticket:
 
 ```text
 sla: { priority, policyVersion, calendarVersion, firstResponseMins, resolutionMins,
-       startedAt, firstResponseDueAt, resolutionDueAt }
+       startedAt, firstResponseDueAt, resolutionDueAt,
+       firstResponse: { targetMins, clock: { state, consumedMs, since }, dueAt, breachedAt },
+       resolution:    { … same … } }
+slaNextCheckAt
 ```
 
-`ticket.created` events carry `{ priority, policyVersion, calendarVersion }` so the clock can be replayed later against those exact versions. Calendars and policies are append-only version histories (`sla_calendars`, `sla_policies`); saving one inserts the next version and never edits an older one, so existing tickets keep their terms. A workspace without a calendar, or without a policy for the priority, starts tickets with `sla: null`. A stored calendar the engine can no longer use (for example a time zone removed from the runtime's tz database) is logged and the ticket starts with `sla: null` rather than losing the email.
+`firstResponseDueAt` / `resolutionDueAt` stay as the due times given on arrival; the live ones are on the targets. `ticket.created` events carry `{ priority, policyVersion, calendarVersion }`. Calendars and policies are append-only version histories (`sla_calendars`, `sla_policies`); saving one inserts the next version and never edits an older one, so existing tickets keep their terms. A workspace without a calendar, or without a policy for the priority, starts tickets with `sla: null`. A stored calendar the engine can no longer use (for example a time zone removed from the runtime's tz database) is logged and the ticket starts with `sla: null` rather than losing the email.
 
-Not yet: pausing/resuming the stored clock on status changes, re-targeting after a priority change, and breach events. They come with the SLA badges and the breach-check job.
+### What moves the clocks
+
+Every ticket command (reply, note, property change, inbound customer mail) applies its SLA change in its own transaction, after first recording any breach that already happened (`apps/api/src/sla/sla-clocks.ts`):
+
+| Ticket change | First response | Resolution |
+|---|---|---|
+| status → `pending_customer` / `on_hold` | paused | paused |
+| status → `open` from a paused status (agent or customer reply) | resumed | resumed |
+| first **public** agent reply (internal notes don't count) | stopped (met if within target) | — |
+| status → `solved` | stopped | stopped |
+| `solved` → `open` (reopened by staff or the customer) | stays stopped | runs again, keeping the time used |
+| status → `closed` | stopped | stopped |
+| priority change | re-targeted | re-targeted |
+
+**Priority change.** The ticket takes the new priority's *current* policy version: targets change, business time already used is kept, the calendar version, `startedAt` and the arrival due times stay, and recorded breaches stay recorded. The history gets an `sla.retargeted` event (`from`/`to` priority, both policy versions). A shorter target that is already used up breaches at the moment of the change. If the new priority has no policy, the old targets stay.
+
+**Policy and calendar edits** never touch existing tickets — only a priority change moves a ticket to a newer policy, and nothing moves it to a newer calendar.
+
+### Breaches, exactly once
+
+A missed target is recorded as one `sla_breaches` row (unique on tenant + ticket + target), one `sla.breached` ticket event (actor HelpHarbor, `at` = breach instant) and, from the job, one `sla.breached` outbox entry — all in one transaction with the ticket's `breachedAt` marker. Two paths record breaches:
+
+- **Ticket commands**, when a change would hide an overdue target (e.g. solving after the due time).
+- **The breach-check job** (`SlaBreachChecker.runOnce`): for each workspace, tickets with `slaNextCheckAt ≤ now` (oldest first, 500 per run) are re-read in a transaction and checked. The job is a BullMQ job scheduler (`sla-breach-check`, every `SLA_BREACH_CHECK_SECONDS`, default 60, `0` = off) on `REDIS_URL`; every API instance upserts the same scheduler and runs one worker.
+
+Why it is exactly once: a target already marked `breachedAt` is skipped; two transactions that both see it unmarked write the same ticket, so MongoDB aborts one and the retry sees the mark; the job's ticket update is conditional on the version it read (a command that got there first already handled the breach); and the unique index refuses any second row regardless. Overlapping runs are covered by tests (six concurrent runs → one row per target).
+
+Recording a breach does **not** bump the ticket's `version`: the API representation (clocks and due times, never `breachedAt`) does not change, so agents' open tabs keep a valid `ETag`. Badges are worked out by the client from the clocks and the current time.
+
+### Badges (web)
+
+| Clock | Badge |
+|---|---|
+| running, due later | `Due in 3 h` (amber when within an hour or a quarter of the target) |
+| running, past due | `Overdue by 25 min` (red) |
+| paused | `Paused · 2 h 5 min left` (business time) |
+| stopped within target | `Met` |
+| stopped over target | `Missed by 15 min` (business time) |
+
+The queue shows first response until it stops, then resolution, then only a miss. Running times count wall-clock time to the due time; paused and stopped ones show business time.
 
 ## API
 
@@ -91,3 +149,18 @@ Madrid, Monday–Friday 09:00–18:00, holidays 8 and 25 December.
 | Fri 23 Oct 16:00 CEST | 180 min | Mon 26 Oct 10:00 CET | same in autumn |
 
 New York, 08:00–12:00 and 13:00–17:00, Thanksgiving off: Wednesday 25 November 16:00 + 120 minutes → Friday 27 November 09:00.
+
+### Clocks on a ticket (Madrid, Monday–Friday 09:00–17:00, Tuesday 8 December a holiday; normal = 60 / 480 min)
+
+These are the cases in `apps/api/src/sla/sla-clocks.spec.ts`.
+
+1. Received **Mon 7 Dec 09:00**. First response due 10:00, resolution due 17:00 (the whole Monday). Next check 10:00.
+2. **09:30** agent sets *pending customer*: both paused with 30 min used; no due times, nothing to check.
+3. Customer replies **Wed 9 Dec 10:00** (Tuesday is a holiday): first response due 10:30 (30 left); resolution has 450 left → 420 to Wednesday 17:00, the last 30 on **Thu 10 Dec 09:30**.
+4. Had nobody answered by **10:15** on Monday, the job records the first-response breach **at 10:00** (its due time), once; a reply at 10:30 still stops the clock with 90 min used (`Missed by 30 min`).
+5. Priority raised to *urgent* (30 / 120) at **09:20**: 20 min used, first response now due 09:30, resolution 11:00. Raised at **09:45** instead, the 30-minute target is already used up: breached at 09:45.
+6. DST: received **Fri 26 Mar 2027 16:00 CET** with a 120-min target → 60 min Friday, Monday opens 09:00 CEST → due **Mon 29 Mar 10:00 CEST** (08:00 UTC). Autumn: Fri 23 Oct 2026 16:00 CEST + 120 → Mon 26 Oct 10:00 CET.
+
+## Calendar editor
+
+`/settings/sla` (admins, `sla:manage`) lists the current target per priority and edits the business calendar: time zone, windows per weekday typed as `09:00–13:00, 14:00–18:00`, holidays one per line. Every keystroke runs the engine's own `calendarIssues`, shown under the field; save is disabled until the draft is clean. The **due-time preview** takes an arrival as local wall time in the calendar's zone (`instantOfWallTime`, same gap/overlap rules as above) and shows each priority's first-response and resolution due times under the *draft*, with the zone abbreviation so DST changes are visible. Saving sends `If-Match`; when someone else saved first, the draft is kept and saving again makes it the next version.

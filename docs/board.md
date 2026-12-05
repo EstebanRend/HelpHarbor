@@ -7,8 +7,8 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 | 01 | Product definition & workspace bootstrap | Monorepo runs Next.js, NestJS, a MongoDB replica set and Redis locally; CI green | done |
 | 02 | Tenancy, authentication & roles | Two synthetic tenants with server-enforced isolation and role tests | done |
 | 03 | Tickets, messages & inbound ingestion | Signed, idempotent webhook creates threaded tickets exactly once | done |
-| 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | doing |
-| 05 | SLA policies, macros & breach checks | Calendar editor, policy snapshots, breach events emitted exactly once | todo |
+| 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | done |
+| 05 | SLA policies, macros & breach checks | Calendar editor, policy snapshots, breach events emitted exactly once | done |
 | 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | todo |
 | 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | todo |
 | 08 | Jobs, observability & staging | Retries and dead-letter queue, structured logs, staging environment | todo |
@@ -57,6 +57,14 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Concurrent-reply, invalid-transition and closed-ticket tests; lifecycle and macro docs
 - [x] Macros with server-side variable rendering; reply E2E test
 - [x] Pure `sla-engine` with golden fixtures; calendar and policy APIs; policy snapshot on new tickets
+
+## Week 05 checklist
+
+- [x] SLA clocks on tickets: pause/resume/stop/restart wired into status changes, replies and inbound mail; re-target on priority change
+- [x] SLA badges in the queue and properties pane, paused state, calendar editor with due-time preview
+- [x] Tests for DST weeks, holiday edges and policy/calendar edits that must not rewrite existing tickets
+- [x] SLA formulas, assumptions and worked examples documented
+- [x] BullMQ breach-check job; each breach recorded exactly once (unique index + transaction), covered with overlapping runs
 
 ## Risks
 

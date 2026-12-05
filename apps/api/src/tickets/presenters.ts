@@ -28,6 +28,7 @@ export function toTicketSummary(ticket: TicketDoc, customer: CustomerDoc): Ticke
     version: ticket.version,
     createdAt: ticket.createdAt.toISOString(),
     lastActivityAt: ticket.lastActivityAt.toISOString(),
+    sla: ticket.sla ? toTicketSla(ticket.sla) : null,
   };
 }
 
@@ -55,7 +56,6 @@ export function toTicketDetail(ticket: TicketDoc, customer: CustomerDoc, rules: 
     firstRespondedAt: ticket.firstRespondedAt?.toISOString() ?? null,
     solvedAt: solvedAt?.toISOString() ?? null,
     allowedStatuses: allowedStatusChanges(ticket.status, { solvedAt, ...rules }),
-    sla: ticket.sla ? toTicketSla(ticket.sla) : null,
   };
 }
 
