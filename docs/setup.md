@@ -60,6 +60,7 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `SLA_BREACH_CHECK_SECONDS` | API | `60` (`0` under `NODE_ENV=test`) | Seconds between SLA breach checks, run as a BullMQ job scheduler on `REDIS_URL`; `0` turns the job off (0–3600) |
 | `REALTIME_PRESENCE_TTL_SECONDS` | API | `30` | Seconds a presence entry lives after the socket's last heartbeat (15–300); clients send a heartbeat every third of it |
 | `REALTIME_REDIS` | API | `true` (`false` under `NODE_ENV=test`) | Presence in Redis and the Socket.IO Redis adapter, so several API instances share rooms; `false` keeps both in the memory of one instance |
+| `REALTIME_RELAY_INTERVAL_MS` | API | `500` (`0` under `NODE_ENV=test`) | Milliseconds between outbox relay polls that publish committed ticket changes to connected consoles (0–60000); `0` turns live updates off |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |

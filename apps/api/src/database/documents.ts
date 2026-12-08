@@ -176,7 +176,10 @@ export interface TicketEventDoc {
 
 export type OutboxEventType = "ticket.created" | "ticket.updated" | "message.created" | "sla.breached";
 
-/** Written in the same transaction as the change; a relay publishes it after commit (realtime, later). */
+/**
+ * Written in the same transaction as the change; `OutboxRelay` publishes it to
+ * the workspace's sockets after commit and then sets `publishedAt`.
+ */
 export interface OutboxEventDoc {
   _id: ObjectId;
   tenantId: ObjectId;
@@ -185,6 +188,9 @@ export interface OutboxEventDoc {
   payload: Record<string, unknown>;
   createdAt: Date;
   publishedAt: Date | null;
+  /** Relay instance currently publishing the event; another may take over once `claimedUntil` passed. */
+  claimedBy?: string;
+  claimedUntil?: Date;
 }
 
 /** Shared reply template of one workspace; rendered on the server for a ticket, never sent by itself. */

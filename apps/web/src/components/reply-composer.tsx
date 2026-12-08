@@ -2,7 +2,8 @@
 
 import type { MessageKind, TicketStatus } from "@helpharbor/contracts";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { composerActivity, draftBehind } from "@/lib/live-events";
 import {
   applyMacro,
   commandErrorMessage,
@@ -12,6 +13,7 @@ import {
   sendReply,
 } from "@/lib/ticket-commands";
 import { STATUS_LABELS } from "@/lib/tickets";
+import { useLiveActivity } from "./live-console";
 
 export interface MacroOption {
   id: string;
@@ -34,6 +36,11 @@ interface Props {
  * Reply or internal note. The draft keeps one idempotency key until it is
  * sent, so pressing Send again after a timeout cannot post it twice; editing
  * the draft starts a new key.
+ *
+ * The draft is sent against the ticket version it was started on, even when
+ * live updates refresh the page meanwhile: a teammate's reply in between
+ * still answers 409 instead of being skipped over silently. While the draft
+ * is not blank, the agent shows as "replying" to everyone else on the ticket.
  */
 export function ReplyComposer({ ticketId, version, messageCount, status, allowedStatuses, csrfToken, macros = [] }: Props) {
   const router = useRouter();
@@ -46,11 +53,18 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
   const [macroId, setMacroId] = useState("");
   const [macroNote, setMacroNote] = useState<string | null>(null);
   const key = useRef<string | null>(null);
+  const [draftVersion, setDraftVersion] = useState<number | null>(null);
+  const reportActivity = useLiveActivity();
+
+  useEffect(() => reportActivity(composerActivity(text)), [text, reportActivity]);
+  useEffect(() => () => reportActivity("viewing"), [reportActivity]);
 
   const closed = status === "closed";
-  const draftChanged = () => {
+  const draftChanged = (nextText: string = text) => {
     key.current = null;
     setSent(null);
+    if (nextText.trim() === "") setDraftVersion(null);
+    else setDraftVersion((started) => started ?? version);
   };
 
   /** The server fills the macro in for this ticket; the agent reviews and edits it before sending. */
@@ -69,7 +83,7 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
         setStatusAfter(applied.draft.statusAfter);
         setMacroNote(applied.note);
         setMacroId("");
-        draftChanged();
+        draftChanged(applied.draft.text);
         return;
       }
       case "unauthenticated":
@@ -99,7 +113,7 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
     setProblem(null);
     const result = await sendReply(
       ticketId,
-      version,
+      draftVersion ?? version,
       key.current,
       { kind, bodyText: text, ...(statusAfter ? { statusAfter } : {}) },
       csrfToken,
@@ -112,12 +126,15 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
         setText("");
         setStatusAfter("");
         setMacroNote(null);
+        setDraftVersion(null);
         setSent(kind === "public" ? "Reply sent." : "Note added.");
         router.refresh();
         return;
       case "conflict":
         // The draft was not stored; once the page has the new version, the same key can be sent again.
         setProblem(conflictMessage(result.latest, messageCount));
+        // The agent has been told what changed; the next send goes against the refreshed version.
+        setDraftVersion(null);
         router.refresh();
         return;
       case "unauthenticated":
@@ -184,7 +201,7 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
         placeholder={internal ? "Only your team will see this note" : "Write to the customer"}
         onChange={(e) => {
           setText(e.target.value);
-          draftChanged();
+          draftChanged(e.target.value);
         }}
       />
       <p className="muted small" id="composer-audience">
@@ -213,6 +230,11 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
           {busy ? "Sending…" : internal ? "Add note" : "Send reply"}
         </button>
       </div>
+      {draftBehind(draftVersion, version) && !problem ? (
+        <p className="notice small" role="status">
+          This ticket changed after you started writing. Read the latest activity above before you send.
+        </p>
+      ) : null}
       {macroNote ? (
         <p className="notice small" role="status">
           {macroNote}

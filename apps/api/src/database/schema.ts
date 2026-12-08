@@ -315,6 +315,8 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
           payload: plainObject,
           createdAt: date,
           publishedAt: { bsonType: ["date", "null"] },
+          claimedBy: { bsonType: "string", minLength: 1, maxLength: 100 },
+          claimedUntil: date,
         },
       },
     },

@@ -19,6 +19,7 @@ import {
   type RealtimeErrorCode,
   type SessionEnded,
   type TicketJoinAck,
+  type TicketLiveEvent,
   TicketRoomRequestSchema,
 } from "@helpharbor/contracts";
 import { createAdapter } from "@socket.io/redis-adapter";
@@ -51,6 +52,7 @@ type ClientEvents = Record<string, (payload: unknown, ack?: unknown) => void>;
 interface ServerEvents {
   "presence.changed": (presence: PresenceChanged) => void;
   "session.ended": (body: SessionEnded) => void;
+  "ticket.event": (event: TicketLiveEvent) => void;
 }
 
 type HhServer = Server<ClientEvents, ServerEvents, Record<string, never>, SocketState>;
@@ -97,6 +99,8 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private readonly redisClients: Redis[] = [];
   /** Presence cleanups of closed sockets, awaited at shutdown before Redis is closed. */
   private readonly pending = new Set<Promise<void>>();
+  /** Run before sockets close at shutdown, so publishers stop first (the outbox relay). */
+  private readonly beforeClose: Array<() => Promise<void>> = [];
 
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -119,6 +123,9 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     const httpServer = this.adapterHost.httpAdapter.getHttpServer();
     const io: HhServer = new Server(httpServer, {
       path: REALTIME_PATH,
+      // Accepts `/api/v1/realtime?…` as well as `/api/v1/realtime/?…`: Next.js redirects
+      // the trailing-slash form, so the web app's client connects without it.
+      addTrailingSlash: false,
       serveClient: false,
       maxHttpBufferSize: MAX_CLIENT_MESSAGE_BYTES,
       cors: { origin: this.config.WEB_ORIGIN, credentials: true },
@@ -150,7 +157,22 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     this.logger.log(`Socket.IO at ${REALTIME_PATH} (presence ${this.config.REALTIME_REDIS ? "in Redis" : "in memory"})`);
   }
 
+  /** Registers work to finish before the gateway closes its sockets at shutdown. */
+  onBeforeClose(hook: () => Promise<void>): void {
+    this.beforeClose.push(hook);
+  }
+
+  /**
+   * Sends a committed domain event to every socket of the event's workspace,
+   * on every API instance when the Redis adapter is on. Fire and forget:
+   * sockets that are not connected right now never see it.
+   */
+  publish(tenantId: string, event: TicketLiveEvent): void {
+    this.server.to(tenantRoom(tenantId)).emit(REALTIME_SERVER_EVENTS.ticketEvent, event);
+  }
+
   async beforeApplicationShutdown(): Promise<void> {
+    await Promise.allSettled(this.beforeClose.map((hook) => hook()));
     if (!this.io) return;
     // `local`: with the Redis adapter, a plain disconnectSockets would close every instance's sockets.
     this.io.local.disconnectSockets(true);

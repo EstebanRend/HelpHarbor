@@ -3,6 +3,7 @@ import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import {
   CSRF_HEADER_NAME,
+  IDEMPOTENCY_KEY_HEADER,
   INBOUND_SIGNATURE_HEADER,
   InboundEmailResultSchema,
   PresenceChangedSchema,
@@ -15,10 +16,12 @@ import {
   SessionEndedSchema,
   SessionResponseSchema,
   TicketJoinAckSchema,
+  TicketLiveEventSchema,
   type PresenceChanged,
   type RealtimeAck,
   type SessionEnded,
   type TicketJoinAck,
+  type TicketLiveEvent,
 } from "@helpharbor/contracts";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
@@ -28,9 +31,10 @@ import { AppModule } from "../src/app.module";
 import { PasswordService } from "../src/auth/password.service";
 import { APP_CONFIG, loadConfig } from "../src/config/env";
 import { configureApp } from "../src/configure-app";
-import { Collections } from "../src/database/documents";
+import { Collections, type OutboxEventDoc } from "../src/database/documents";
 import { ensureCollections } from "../src/database/schema";
 import { signInboundRequest } from "../src/inbound/signature";
+import { OutboxRelay, RELAY_CLAIM_MS } from "../src/realtime/outbox-relay";
 import { RealtimeGateway, tenantRoom } from "../src/realtime/realtime.gateway";
 import { DEMO_TENANTS, DEMO_USERS, seedDemoIdentities } from "../src/seed/demo-identities";
 
@@ -158,6 +162,37 @@ function nextPresence(socket: Socket, ticketId: string, until: (p: PresenceChang
     };
     socket.on(REALTIME_SERVER_EVENTS.presenceChanged, listener);
   });
+}
+
+/** Records every `ticket.event` a socket receives, checked against the contract. */
+function liveEvents(socket: Socket): { events: TicketLiveEvent[]; count: (n: number) => Promise<TicketLiveEvent[]> } {
+  const events: TicketLiveEvent[] = [];
+  socket.on(REALTIME_SERVER_EVENTS.ticketEvent, (body: unknown) => events.push(TicketLiveEventSchema.strict().parse(body)));
+  const count = async (n: number) => {
+    const deadline = Date.now() + 5000;
+    while (events.length < n) {
+      if (Date.now() > deadline) throw new Error(`expected ${n} ticket events, got ${events.length}`);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    // A little longer, so an unexpected extra event would show up too.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return events;
+  };
+  return { events, count };
+}
+
+async function replyOverHttp(app: INestApplication, staff: Staff, ticketId: string): Promise<void> {
+  const server = app.getHttpServer();
+  const detail = await request(server).get(`/api/v1/tickets/${ticketId}`).set("Cookie", staff.cookie).expect(200);
+  await request(server)
+    .post(`/api/v1/tickets/${ticketId}/messages`)
+    .set("Origin", WEB_ORIGIN)
+    .set("Cookie", staff.cookie)
+    .set(CSRF_HEADER_NAME, staff.csrf)
+    .set("If-Match", String(detail.headers.etag))
+    .set(IDEMPOTENCY_KEY_HEADER, `relay-${new ObjectId().toHexString()}`)
+    .send({ kind: "public", bodyText: "Looking into it now." })
+    .expect(201);
 }
 
 const summary = (p: PresenceChanged) => p.viewers.map((v) => `${v.displayName}:${v.activity}`);
@@ -357,6 +392,114 @@ describe("Realtime gateway (MongoDB replica set, presence in memory)", () => {
     });
   });
 
+  describe("outbox relay", () => {
+    let relay: OutboxRelay;
+    const outbox = () => db.collection<OutboxEventDoc>(Collections.outboxEvents);
+
+    beforeAll(async () => {
+      relay = app.get(OutboxRelay);
+      // Earlier tests left unpublished entries; start from an empty queue.
+      while ((await relay.runOnce()).published > 0);
+    });
+
+    it("publishes committed changes to the workspace room as notices without content", async () => {
+      const marta = liveEvents(await connect(url, await signIn(app, "marta")));
+      const grace = liveEvents(await connect(url, await signIn(app, "grace", "globex-hosting")));
+
+      // A new ticket records two events: the ticket and its first message.
+      const id = await mail(app);
+      expect(await relay.runOnce()).toEqual({ published: 2 });
+      const [created, first] = await marta.count(2);
+      expect(created).toMatchObject({ type: "ticket.created", ticketId: id, ticketVersion: 1 });
+      expect(first).toMatchObject({ type: "message.created", ticketId: id, ticketVersion: 1 });
+      // Only these keys: no subject, message text or customer details travel over the socket.
+      expect(Object.keys(created ?? {}).sort()).toEqual(["eventId", "occurredAt", "ticketId", "ticketVersion", "type"]);
+
+      await replyOverHttp(app, await signIn(app, "luis"), id);
+      expect(await relay.runOnce()).toEqual({ published: 2 });
+      const events = await marta.count(4);
+      expect(events.slice(2).map((e) => [e.type, e.ticketVersion])).toEqual([
+        ["message.created", 2],
+        ["ticket.updated", 2],
+      ]);
+      expect(new Set(events.map((e) => e.eventId)).size).toBe(4);
+
+      // Another workspace's sockets get nothing; a second pass has nothing left to send.
+      expect(grace.events).toEqual([]);
+      expect(await relay.runOnce()).toEqual({ published: 0 });
+      expect(await outbox().countDocuments({ publishedAt: null })).toBe(0);
+      expect(await outbox().countDocuments({ claimedBy: { $exists: true } })).toBe(0);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(marta.events).toHaveLength(4);
+    });
+
+    it("sends each workspace's events to that workspace only", async () => {
+      const marta = liveEvents(await connect(url, await signIn(app, "marta")));
+      const grace = liveEvents(await connect(url, await signIn(app, "grace", "globex-hosting")));
+      const acme = await mail(app);
+      const globex = await mail(app, "globex-hosting@inbound.helpharbor.example");
+      await relay.runOnce();
+      expect((await marta.count(2)).map((e) => e.ticketId)).toEqual([acme, acme]);
+      expect((await grace.count(2)).map((e) => e.ticketId)).toEqual([globex, globex]);
+    });
+
+    it("takes over abandoned claims, leaves live ones alone and redelivers with the same eventId", async () => {
+      const marta = liveEvents(await connect(url, await signIn(app, "marta")));
+      const now = new Date();
+      const entry = (claimedBy: string, claimedUntil: Date): OutboxEventDoc => ({
+        _id: new ObjectId(),
+        tenantId: new ObjectId(ACME_ID),
+        type: "ticket.updated",
+        aggregateId: new ObjectId(ticketId),
+        payload: { version: 7, status: "open", changed: ["priority.changed"] },
+        createdAt: now,
+        publishedAt: null,
+        claimedBy,
+        claimedUntil,
+      });
+      const abandoned = entry("crashed-instance", new Date(now.getTime() - 1000));
+      const live = entry("busy-instance", new Date(now.getTime() + RELAY_CLAIM_MS));
+      await outbox().insertMany([abandoned, live]);
+
+      expect(await relay.runOnce(now)).toEqual({ published: 1 });
+      expect((await marta.count(1)).map((e) => [e.eventId, e.ticketVersion])).toEqual([[abandoned._id.toHexString(), 7]]);
+      expect(await outbox().findOne({ _id: live._id })).toMatchObject({ publishedAt: null, claimedBy: "busy-instance" });
+
+      // The busy instance died too: once its claim expires, this one publishes the entry.
+      expect(await relay.runOnce(new Date(now.getTime() + RELAY_CLAIM_MS + 1))).toEqual({ published: 1 });
+      // A crash after emitting but before marking: the entry is sent again under the same id.
+      await outbox().updateOne({ _id: live._id }, { $set: { publishedAt: null } });
+      expect(await relay.runOnce()).toEqual({ published: 1 });
+      expect((await marta.count(3)).map((e) => e.eventId)).toEqual([
+        abandoned._id.toHexString(),
+        live._id.toHexString(),
+        live._id.toHexString(),
+      ]);
+    });
+
+    it("lets two relays on one database publish each event once", async () => {
+      const marta = liveEvents(await connect(url, await signIn(app, "marta")));
+      const ids = [];
+      for (let i = 0; i < 6; i += 1) ids.push(await mail(app));
+      const other = new OutboxRelay(app.get(APP_CONFIG), db, app.get(RealtimeGateway));
+      const runs = await Promise.all([relay.runOnce(), other.runOnce(), relay.runOnce()]);
+      expect(runs[0]).toBe(runs[2]); // the same pass, shared in one process
+      expect(runs[0]!.published + runs[1]!.published).toBe(12);
+      const events = await marta.count(12);
+      expect(events).toHaveLength(12);
+      expect(new Set(events.map((e) => e.eventId)).size).toBe(12);
+      expect(events.map((e) => e.ticketId).sort()).toEqual([...ids, ...ids].sort());
+    });
+
+    it("stops before the gateway closes", async () => {
+      const other = new OutboxRelay(app.get(APP_CONFIG), db, app.get(RealtimeGateway));
+      await other.stop();
+      await mail(app);
+      // A stopped relay may still be called by hand; it only stops its own timer.
+      expect(await other.runOnce()).toEqual({ published: 2 });
+    });
+  });
+
   describe("session changes while connected", () => {
     it("ends the socket after sign-out on the next join", async () => {
       const staff = await signIn(app, "marta");
@@ -455,5 +598,22 @@ const redisUrl = process.env.HELPHARBOR_TEST_REDIS_URL;
     const left = nextPresence(ana, id, (p) => p.viewers.length === 1);
     marta.disconnect();
     expect(summary(await left)).toEqual(["Ana Gómez:viewing"]);
+  });
+
+  it("delivers each outbox event once to sockets on both instances while both relays run", async () => {
+    const relays = [one.app.get(OutboxRelay), two.app.get(OutboxRelay)];
+    while ((await relays[0]!.runOnce()).published > 0);
+    const onOne = liveEvents(await connect(one.url, await signIn(one.app, "marta")));
+    const onTwo = liveEvents(await connect(two.url, await signIn(two.app, "luis")));
+    const ids = [];
+    for (let i = 0; i < 4; i += 1) ids.push(await mail(i % 2 === 0 ? one.app : two.app));
+    const runs = await Promise.all(relays.map((relay) => relay.runOnce()));
+    expect(runs.reduce((sum, run) => sum + run.published, 0)).toBe(8);
+    for (const socket of [onOne, onTwo]) {
+      const events = await socket.count(8);
+      expect(events).toHaveLength(8);
+      expect(new Set(events.map((e) => e.eventId)).size).toBe(8);
+      expect(events.map((e) => e.ticketId).sort()).toEqual([...ids, ...ids].sort());
+    }
   });
 });

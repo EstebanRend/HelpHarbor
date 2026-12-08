@@ -19,6 +19,8 @@ export const REALTIME_SERVER_EVENTS = {
   presenceChanged: "presence.changed",
   /** Sent once before the API disconnects a socket whose session or membership ended. */
   sessionEnded: "session.ended",
+  /** A ticket of the socket's workspace changed; sent to the whole workspace room. */
+  ticketEvent: "ticket.event",
 } as const;
 
 /** A socket may watch at most this many tickets at once. */
@@ -101,3 +103,29 @@ export type RealtimeConnectErrorCode = (typeof REALTIME_CONNECT_ERROR_CODES)[num
 
 export const SessionEndedSchema = z.object({ code: z.enum(["session_expired", "no_workspace", "forbidden"]) });
 export type SessionEnded = z.infer<typeof SessionEndedSchema>;
+
+/** Domain events the outbox relay publishes; one per committed change. */
+export const LIVE_EVENT_TYPES = ["ticket.created", "ticket.updated", "message.created", "sla.breached"] as const;
+export const LiveEventTypeSchema = z.enum(LIVE_EVENT_TYPES);
+export type LiveEventType = z.infer<typeof LiveEventTypeSchema>;
+
+/**
+ * A change notice, not the change itself: it names the ticket and carries no
+ * message text or customer data. Clients refetch the ticket (or their queue)
+ * by ID through the HTTP API, which applies the usual permission checks.
+ *
+ * Delivery is at least once to sockets that are connected when the relay
+ * publishes: after a crash an event can arrive twice with the same `eventId`,
+ * and a socket that was offline gets nothing, so clients refetch after every
+ * reconnect.
+ */
+export const TicketLiveEventSchema = z.object({
+  /** The outbox entry's id; the same on every delivery of this event. */
+  eventId: ObjectIdSchema,
+  type: LiveEventTypeSchema,
+  ticketId: ObjectIdSchema,
+  /** The ticket version the change produced, when the event records it. */
+  ticketVersion: z.number().int().positive().nullable(),
+  occurredAt: z.iso.datetime(),
+});
+export type TicketLiveEvent = z.infer<typeof TicketLiveEventSchema>;

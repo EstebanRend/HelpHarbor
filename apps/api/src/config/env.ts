@@ -51,15 +51,22 @@ const EnvSchema = z.object({
    * (presence then lives in memory of the one instance).
    */
   REALTIME_REDIS: z.enum(["true", "false"]).optional(),
+  /**
+   * Milliseconds between outbox relay polls, which publish committed domain
+   * events to sockets; 0 turns the relay off. Defaults to 500, and to 0 when
+   * NODE_ENV=test (tests run it by hand).
+   */
+  REALTIME_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).optional(),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS"> & {
     COOKIE_SECURE: boolean;
     SLA_BREACH_CHECK_SECONDS: number;
     REALTIME_REDIS: boolean;
+    REALTIME_RELAY_INTERVAL_MS: number;
   }
 >;
 
@@ -83,9 +90,10 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, ...rest } = result.data;
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, ...rest } = result.data;
   return Object.freeze({
     ...rest,
+    REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
     REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",
     SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
     COOKIE_SECURE: COOKIE_SECURE === undefined ? rest.NODE_ENV === "production" : COOKIE_SECURE === "true",

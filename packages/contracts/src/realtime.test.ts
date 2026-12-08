@@ -6,7 +6,9 @@ import {
   REALTIME_PATH,
   REALTIME_SERVER_EVENTS,
   RealtimeAckSchema,
+  LIVE_EVENT_TYPES,
   TicketJoinAckSchema,
+  TicketLiveEventSchema,
   TicketRoomRequestSchema,
 } from "./realtime";
 
@@ -46,5 +48,20 @@ describe("realtime contracts", () => {
     expect(TicketJoinAckSchema.safeParse({ ok: true, presence }).success).toBe(false);
     expect(RealtimeAckSchema.parse({ ok: false, error: { code: "not_joined", message: "x" } }).ok).toBe(false);
     expect(RealtimeAckSchema.safeParse({ ok: false, error: { code: "teapot", message: "x" } }).success).toBe(false);
+  });
+
+  it("describes live events as notices without ticket content", () => {
+    const event = {
+      eventId: "6741a0000000000000000def",
+      type: "message.created",
+      ticketId: TICKET,
+      ticketVersion: 3,
+      occurredAt: "2026-12-08T10:00:00.000Z",
+    };
+    expect(TicketLiveEventSchema.parse(event)).toEqual(event);
+    expect(TicketLiveEventSchema.safeParse({ ...event, ticketVersion: null }).success).toBe(true);
+    expect(TicketLiveEventSchema.safeParse({ ...event, type: "ticket.deleted" }).success).toBe(false);
+    expect(TicketLiveEventSchema.safeParse({ ...event, ticketVersion: 0 }).success).toBe(false);
+    expect(LIVE_EVENT_TYPES).toContain("sla.breached");
   });
 });
