@@ -10,7 +10,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "env": ["HELPHARBOR_TEST_REDIS_URL"]
     },
     "dev": {
       "cache": false,
