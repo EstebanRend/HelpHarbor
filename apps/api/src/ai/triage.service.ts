@@ -1,5 +1,11 @@
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
-import { type TicketDetail, type TriageDecision, type TriagePreview, type TriageSuggestion } from "@helpharbor/contracts";
+import {
+  type TicketDetail,
+  type TriageDecision,
+  type TriageFailureCode,
+  type TriagePreview,
+  type TriageSuggestion,
+} from "@helpharbor/contracts";
 import { type Db, MongoServerError, ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
 import { APP_CONFIG, type AppConfig } from "../config/env";
@@ -12,6 +18,7 @@ import {
 } from "../database/documents";
 import { TenantScopedCollection } from "../database/tenant-scoped-collection";
 import { ApiError } from "../http/api-error";
+import { RetryableJobError } from "../jobs/job-runner";
 import { SlaService } from "../sla/sla.service";
 import { toTicketSla } from "../sla/sla-terms";
 import type { IfMatch } from "../tickets/presenters";
@@ -23,6 +30,9 @@ import { triageInput } from "./triage-prompt";
 
 const DUPLICATE_KEY = 11000;
 const LIST_LIMIT = 20;
+
+/** Provider failures another attempt may fix; the rest (unknown category, AI off) are final at once. */
+export const RETRYABLE_TRIAGE_FAILURES: ReadonlySet<TriageFailureCode> = new Set(["model_unavailable", "timeout", "invalid_output"]);
 
 export function toTriageSuggestion(doc: TriageSuggestionDoc): TriageSuggestion {
   return {
@@ -146,8 +156,16 @@ export class TriageService {
   /**
    * The job body. Safe to run twice: only a `queued` suggestion is completed,
    * so a redelivered job finds nothing to do. Returns the stored suggestion.
+   * With `retryTransient`, a model outage, timeout or malformed answer throws
+   * `RetryableJobError` and stores nothing, so the job tries again; without
+   * it (the last attempt) the failure is stored and agents triage by hand.
    */
-  async run(tenantId: ObjectId, suggestionId: ObjectId, now: () => Date = () => new Date()): Promise<TriageSuggestionDoc> {
+  async run(
+    tenantId: ObjectId,
+    suggestionId: ObjectId,
+    now: () => Date = () => new Date(),
+    options: { retryTransient?: boolean } = {},
+  ): Promise<TriageSuggestionDoc> {
     const doc = await this.get(tenantId, suggestionId);
     if (doc.status !== "queued") return doc;
 
@@ -160,6 +178,9 @@ export class TriageService {
     const outcome = await decideTriage(input, this.provider, this.config.AI_TIMEOUT_MS, (error) =>
       this.logger.warn(`triage provider ${this.provider?.name ?? "?"} failed: ${error.code} (${error.message})`),
     );
+    if (options.retryTransient && outcome.status === "failed" && outcome.failureCode && RETRYABLE_TRIAGE_FAILURES.has(outcome.failureCode)) {
+      throw new RetryableJobError(outcome.failureCode);
+    }
 
     const completed = await this.suggestions.findOneAndUpdate(
       { tenantId, _id: suggestionId, status: "queued" },
@@ -172,6 +193,39 @@ export class TriageService {
     if (completed.status !== "pending") return completed;
     const newest = await this.keepNewestPending(tenantId, ticket._id);
     return newest?.equals(completed._id) ? completed : this.get(tenantId, suggestionId);
+  }
+
+  /**
+   * Called when the job is dead-lettered: a still-queued suggestion becomes
+   * `failed` with `job_failed`, so the ticket is not left waiting and agents
+   * can ask again or triage by hand.
+   */
+  async markJobFailed(tenantId: ObjectId, suggestionId: ObjectId, now = new Date()): Promise<void> {
+    await this.suggestions.updateOne(
+      { tenantId, _id: suggestionId, status: "queued" },
+      { $set: { status: "failed", failureCode: "job_failed", completedAt: now } },
+    );
+  }
+
+  /**
+   * Puts a `job_failed` suggestion back to `queued` for a manual retry.
+   * 409 `already_queued` when the ticket has another queued suggestion,
+   * 409 `job_not_retryable` when the suggestion is no longer `job_failed`.
+   */
+  async requeueJobFailed(tenantId: ObjectId, suggestionId: ObjectId): Promise<void> {
+    try {
+      const requeued = await this.suggestions.findOneAndUpdate(
+        { tenantId, _id: suggestionId, status: "failed", failureCode: "job_failed" },
+        { $set: { status: "queued", failureCode: null, completedAt: null } },
+        { returnDocument: "after" },
+      );
+      if (!requeued) {
+        throw new ApiError(HttpStatus.CONFLICT, "job_not_retryable", "The suggestion this job was for has changed since the job failed");
+      }
+    } catch (error) {
+      if (!(error instanceof MongoServerError && error.code === DUPLICATE_KEY)) throw error;
+      throw new ApiError(HttpStatus.CONFLICT, "already_queued", "Triage is already queued for this ticket");
+    }
   }
 
   /**

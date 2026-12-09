@@ -15,6 +15,7 @@ export const PERMISSIONS = [
   "kb:publish",
   "reports:read",
   "members:manage",
+  "jobs:manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -26,6 +27,7 @@ const LEAD: readonly Permission[] = [
   "kb:draft",
   "kb:publish",
   "reports:read",
+  "jobs:manage",
 ];
 
 export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = Object.freeze({

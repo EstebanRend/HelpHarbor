@@ -124,6 +124,12 @@ allowlist → `unknown_category`, and a ticket that tries to close the
 `<ticket>` wrapper and give orders (the tag is defused and the text stays
 data). In every case the ticket stays as it was.
 
+Model outages, timeouts and `invalid_output` are first retried by the job
+(`JOB_MAX_ATTEMPTS`, exponential backoff); only the last attempt stores the
+failure, and agents then triage by hand. A job that keeps breaking for any
+other reason is dead-lettered and its suggestion fails with `job_failed`
+(see `docs/operations/jobs-and-logging.md`).
+
 ### Baseline on labelled tickets
 
 `apps/api/fixtures/triage/labelled-tickets.json` holds 150 fictional tickets

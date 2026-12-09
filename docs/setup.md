@@ -66,6 +66,9 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `AI_API_KEY` | API | empty | Required for `hosted`; never logged |
 | `AI_TIMEOUT_MS` | API | `15000` | A provider call taking longer fails the suggestion with `timeout` (500–120000) |
 | `AI_TRIAGE_QUEUE` | API | `bullmq` (`inline` under `NODE_ENV=test`) | `bullmq` runs triage jobs from the `ai-triage` queue on `REDIS_URL`; `inline` runs them inside the request |
+| `JOB_MAX_ATTEMPTS` | API | `3` | Attempts a background job gets (1–10). Model outages, timeouts and malformed answers are retried; the last attempt stores the failure. See `docs/operations/jobs-and-logging.md` |
+| `JOB_BACKOFF_MS` | API | `5000` | Wait before the second attempt (100–600000); each further attempt waits twice as long |
+| `LOG_FORMAT` | API | `json` in production, `text` otherwise | `json` writes one redacted JSON object per line with `requestId`/`jobId` |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |

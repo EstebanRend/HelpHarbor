@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./common";
 export * from "./errors";
 export * from "./health";
+export * from "./jobs";
 export * from "./kb";
 export * from "./macros";
 export * from "./masking";

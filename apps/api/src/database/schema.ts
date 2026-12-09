@@ -1,5 +1,9 @@
 import {
   AiProviderNameSchema,
+  JOB_HISTORY_LIMIT,
+  JOB_KINDS,
+  JOB_MAX_ATTEMPTS_LIMIT,
+  JOB_STATES,
   KB_BODY_MAX,
   KB_REVIEW_NOTE_MAX,
   KB_TITLE_MAX,
@@ -554,6 +558,67 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         partialFilterExpression: { status: "queued" },
       },
       { key: { jobId: 1 }, name: "job_id_unique", unique: true },
+    ],
+  },
+  [Collections.jobRuns]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "jobId", "tenantId", "kind", "subject", "resourceId", "state", "attempts", "maxAttempts", "manualRetries",
+          "lastError", "nextAttemptAt", "history", "requestId", "createdAt", "updatedAt", "completedAt", "deadLetteredAt",
+        ],
+        properties: {
+          jobId: { bsonType: "string", minLength: 1, maxLength: 100 },
+          tenantId: objectId,
+          kind: { enum: [...JOB_KINDS] },
+          subject: {
+            bsonType: "object",
+            required: ["type", "id"],
+            additionalProperties: false,
+            properties: { type: { enum: ["ticket"] }, id: objectId },
+          },
+          resourceId: objectId,
+          state: { enum: [...JOB_STATES] },
+          attempts: { bsonType: ["int", "long"], minimum: 0, maximum: JOB_MAX_ATTEMPTS_LIMIT },
+          maxAttempts: { bsonType: ["int", "long"], minimum: 1, maximum: JOB_MAX_ATTEMPTS_LIMIT },
+          manualRetries: { bsonType: ["int", "long"], minimum: 0 },
+          lastError: {
+            bsonType: ["object", "null"],
+            required: ["code", "attempt", "at"],
+            additionalProperties: false,
+            properties: { code: { bsonType: "string", pattern: "^[a-z][a-z0-9_]{0,63}$" }, attempt: positiveInt, at: date },
+          },
+          nextAttemptAt: { bsonType: ["date", "null"] },
+          history: {
+            bsonType: "array",
+            maxItems: JOB_HISTORY_LIMIT,
+            items: {
+              bsonType: "object",
+              required: ["attempt", "startedAt", "finishedAt", "durationMs", "outcome", "errorCode"],
+              additionalProperties: false,
+              properties: {
+                attempt: positiveInt,
+                startedAt: date,
+                finishedAt: date,
+                durationMs: { bsonType: ["int", "long", "double"], minimum: 0 },
+                outcome: { enum: ["completed", "failed"] },
+                errorCode: { bsonType: ["string", "null"], pattern: "^[a-z][a-z0-9_]{0,63}$" },
+              },
+            },
+          },
+          requestId: { bsonType: ["string", "null"], maxLength: 64 },
+          createdAt: date,
+          updatedAt: date,
+          completedAt: { bsonType: ["date", "null"] },
+          deadLetteredAt: { bsonType: ["date", "null"] },
+        },
+      },
+    },
+    indexes: [
+      { key: { jobId: 1 }, name: "job_id_unique", unique: true },
+      { key: { tenantId: 1, state: 1, _id: -1 }, name: "tenant_state_newest" },
+      { key: { tenantId: 1, _id: -1 }, name: "tenant_newest" },
     ],
   },
 };

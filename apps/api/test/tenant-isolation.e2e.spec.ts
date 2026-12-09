@@ -52,6 +52,7 @@ const PERSONA_ROWS: Record<string, Permission> = {
   "Publish KB articles": "kb:publish",
   "Read reports": "reports:read",
   "Manage members and roles": "members:manage",
+  "Inspect and retry failed background jobs": "jobs:manage",
 };
 
 describe("persona role matrix document", () => {

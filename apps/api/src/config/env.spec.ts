@@ -104,4 +104,15 @@ describe("loadConfig", () => {
       AI_API_KEY: undefined,
     });
   });
+
+  it("defaults job retries and the log format, and bounds them", () => {
+    const config = loadConfig(valid);
+    expect([config.JOB_MAX_ATTEMPTS, config.JOB_BACKOFF_MS, config.LOG_FORMAT]).toEqual([3, 5000, "text"]);
+    expect(loadConfig({ ...valid, NODE_ENV: "production" }).LOG_FORMAT).toBe("json");
+    expect(loadConfig({ ...valid, NODE_ENV: "production", LOG_FORMAT: "text" }).LOG_FORMAT).toBe("text");
+    expect(() => loadConfig({ ...valid, JOB_MAX_ATTEMPTS: "0" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, JOB_MAX_ATTEMPTS: "11" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, JOB_BACKOFF_MS: "50" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, LOG_FORMAT: "xml" })).toThrow(ConfigValidationError);
+  });
 });

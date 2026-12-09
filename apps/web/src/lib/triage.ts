@@ -43,6 +43,7 @@ export const FAILURE_MESSAGES: Readonly<Record<TriageFailureCode, string>> = {
   invalid_output: "The AI answer was not in the expected format, so it was discarded.",
   unknown_category: "The AI suggested a category HelpHarbor doesn't use, so it was discarded.",
   ai_disabled: "No rule matched and AI suggestions are switched off for this workspace.",
+  job_failed: "The background job failed after several attempts. A lead or admin can retry it.",
 };
 
 const LANGUAGE_NAMES: Readonly<Record<string, string>> = {

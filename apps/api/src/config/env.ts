@@ -76,6 +76,16 @@ const EnvSchema = z.object({
    * inside the request. Defaults to bullmq, and to inline when NODE_ENV=test.
    */
   AI_TRIAGE_QUEUE: z.enum(["bullmq", "inline"]).optional(),
+  /**
+   * Attempts a background job gets before it is dead-lettered. Model outages,
+   * timeouts and malformed model answers are retried; on the last attempt the
+   * suggestion is stored as failed so agents fall back to manual triage.
+   */
+  JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  /** Delay before the second attempt; each further attempt waits twice as long. */
+  JOB_BACKOFF_MS: z.coerce.number().int().min(100).max(600_000).default(5_000),
+  /** `json` writes one redacted JSON object per log line. Defaults to json in production, text otherwise. */
+  LOG_FORMAT: z.enum(["json", "text"]).optional(),
 }).superRefine((env, ctx) => {
   if (env.AI_PROVIDER === "hosted" || env.AI_PROVIDER === "local") {
     if (!env.AI_BASE_URL) ctx.addIssue({ code: "custom", path: ["AI_BASE_URL"], message: `required when AI_PROVIDER=${env.AI_PROVIDER}` });
@@ -89,7 +99,8 @@ const EnvSchema = z.object({
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT"> & {
+    LOG_FORMAT: "json" | "text";
     AI_TRIAGE_QUEUE: "bullmq" | "inline";
     COOKIE_SECURE: boolean;
     SLA_BREACH_CHECK_SECONDS: number;
@@ -118,9 +129,11 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, ...rest } = result.data;
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, ...rest } =
+    result.data;
   return Object.freeze({
     ...rest,
+    LOG_FORMAT: LOG_FORMAT ?? (rest.NODE_ENV === "production" ? "json" : "text"),
     AI_TRIAGE_QUEUE: AI_TRIAGE_QUEUE ?? (rest.NODE_ENV === "test" ? "inline" : "bullmq"),
     REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
     REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",

@@ -92,6 +92,9 @@ describe("knowledge base and triage suggestions (MongoDB replica set)", () => {
       REDIS_URL: "redis://localhost:6379",
       WEB_ORIGIN,
       INBOUND_WEBHOOK_SECRET: SECRET,
+      // One attempt per job: these tests script a single provider answer and check how it is stored.
+      // Retries and the dead-letter list are covered in jobs.e2e.spec.ts.
+      JOB_MAX_ATTEMPTS: "1",
     });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(APP_CONFIG)

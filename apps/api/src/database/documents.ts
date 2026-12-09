@@ -1,6 +1,8 @@
 import type {
   AiProviderName,
   BusinessWindow,
+  JobKind,
+  JobState,
   KbVersionStatus,
   MacroVariable,
   SlaTargetName,
@@ -37,6 +39,7 @@ export const Collections = {
   kbArticles: "kb_articles",
   kbArticleVersions: "kb_article_versions",
   triageSuggestions: "triage_suggestions",
+  jobRuns: "job_runs",
 } as const;
 
 export interface TenantDoc {
@@ -394,4 +397,41 @@ export interface TriageSuggestionDoc {
   requestedBy: ObjectId;
   requestedAt: Date;
   completedAt: Date | null;
+}
+
+export interface JobAttemptDoc {
+  attempt: number;
+  startedAt: Date;
+  finishedAt: Date;
+  durationMs: number;
+  outcome: "completed" | "failed";
+  errorCode: string | null;
+}
+
+/**
+ * Progress of one background job in a workspace, written by the worker that
+ * runs it (or the request, with inline jobs). `jobId` is the BullMQ job ID.
+ * Jobs in `dead_letter` form the dead-letter list.
+ */
+export interface JobRunDoc {
+  _id: ObjectId;
+  jobId: string;
+  tenantId: ObjectId;
+  kind: JobKind;
+  subject: { type: "ticket"; id: ObjectId };
+  /** The record the job completes, e.g. the triage suggestion. */
+  resourceId: ObjectId;
+  state: JobState;
+  attempts: number;
+  maxAttempts: number;
+  manualRetries: number;
+  lastError: { code: string; attempt: number; at: Date } | null;
+  nextAttemptAt: Date | null;
+  history: JobAttemptDoc[];
+  /** Request that queued the job, so its logs can be followed into the worker. */
+  requestId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  completedAt: Date | null;
+  deadLetteredAt: Date | null;
 }

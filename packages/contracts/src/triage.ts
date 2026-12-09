@@ -153,7 +153,12 @@ export const TRIAGE_SUGGESTION_STATUSES = ["queued", "pending", "accepted", "rej
 export const TriageSuggestionStatusSchema = z.enum(TRIAGE_SUGGESTION_STATUSES);
 export type TriageSuggestionStatus = z.infer<typeof TriageSuggestionStatusSchema>;
 
-export const TRIAGE_FAILURE_CODES = ["model_unavailable", "timeout", "invalid_output", "unknown_category", "ai_disabled"] as const;
+/**
+ * Why a suggestion failed. `job_failed` means the background job itself broke
+ * (not the model) and used up its attempts; it sits in the dead-letter list
+ * until a lead or admin retries it.
+ */
+export const TRIAGE_FAILURE_CODES = ["model_unavailable", "timeout", "invalid_output", "unknown_category", "ai_disabled", "job_failed"] as const;
 export const TriageFailureCodeSchema = z.enum(TRIAGE_FAILURE_CODES);
 export type TriageFailureCode = z.infer<typeof TriageFailureCodeSchema>;
 
