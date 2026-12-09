@@ -1,0 +1,41 @@
+import { Module } from "@nestjs/common";
+import { APP_CONFIG, type AppConfig } from "../config/env";
+import { JobsModule } from "../jobs/jobs.module";
+import { SlaModule } from "../sla/sla.module";
+import { TicketsModule } from "../tickets/tickets.module";
+import { AI_PROVIDER, type AiProvider } from "./ai-provider";
+import { MockAiProvider } from "./mock-ai.provider";
+import { OpenAiCompatibleProvider } from "./openai-compatible.provider";
+import { TriageController } from "./triage.controller";
+import { TriageJobs } from "./triage.job";
+import { TriageService } from "./triage.service";
+
+/** The configured adapter, or null with `AI_PROVIDER=off`. Config validation guarantees URL, model and key. */
+export function createAiProvider(config: AppConfig): AiProvider | null {
+  switch (config.AI_PROVIDER) {
+    case "off":
+      return null;
+    case "mock":
+      return new MockAiProvider();
+    case "hosted":
+    case "local":
+      return new OpenAiCompatibleProvider({
+        name: config.AI_PROVIDER,
+        baseUrl: config.AI_BASE_URL!,
+        model: config.AI_MODEL!,
+        ...(config.AI_API_KEY ? { apiKey: config.AI_API_KEY } : {}),
+      });
+  }
+}
+
+@Module({
+  imports: [TicketsModule, SlaModule, JobsModule],
+  controllers: [TriageController],
+  providers: [
+    { provide: AI_PROVIDER, inject: [APP_CONFIG], useFactory: createAiProvider },
+    TriageService,
+    TriageJobs,
+  ],
+  exports: [AI_PROVIDER, TriageService],
+})
+export class AiModule {}

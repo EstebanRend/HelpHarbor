@@ -1,0 +1,7 @@
+# Copy to staging.tfvars (git-ignored). No secrets here: credentials come from
+# environment variables and generated secrets stay in the Terraform state.
+atlas_org_id          = "<atlas organization id>"
+domain                = "staging.helpharbor.example"
+image_repository      = "ghcr.io/<owner>"
+image_tag             = "<git sha>"
+render_outbound_cidrs = ["<cidr from the Render dashboard>"]

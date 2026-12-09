@@ -3,6 +3,7 @@ import {
   TicketPrioritySchema,
   type SlaCalendarInput,
   type SlaPolicyInput,
+  type SlaTargetName,
   type TicketPriority,
 } from "@helpharbor/contracts";
 import { calendarIssues, ClockError, InvalidCalendarError, SlaHorizonError } from "@helpharbor/sla-engine";
@@ -266,6 +267,37 @@ export class SlaService {
       });
     }
     return { set: { sla: advance.sla, slaNextCheckAt: advance.nextCheckAt }, events, breaches: recorded };
+  }
+
+  /**
+   * What a priority change at `at` would do to the ticket's SLA, without
+   * writing anything: the terms under the new priority's current policy
+   * (business time used so far kept) and the targets that would already be
+   * missed. Null when the ticket has no SLA terms, its calendar can no longer
+   * be used, or the workspace has no policy for that priority.
+   */
+  async previewPriorityChange(
+    ticket: TicketDoc,
+    priority: TicketPriority,
+    at: Date,
+  ): Promise<{ sla: TicketSlaDoc; breachesNow: SlaTargetName[] } | null> {
+    const sla = ticket.sla;
+    if (!sla) return null;
+    const calendar = await this.calendarVersion(ticket.tenantId, sla.calendarVersion);
+    const policy = await this.currentPolicy(ticket.tenantId, priority);
+    if (!calendar || !policy) return null;
+    try {
+      const advance = retargetSla(toEngineCalendar(calendar), sla, policy, at);
+      const recorded = await this.breaches
+        .find({ tenantId: ticket.tenantId, ticketId: ticket._id }, { projection: { target: 1 } })
+        .toArray();
+      const known = new Set(recorded.map((row) => row.target));
+      const breachesNow = [...new Set(advance.breaches.map((b) => b.target))].filter((target) => !known.has(target));
+      return { sla: advance.sla, breachesNow };
+    } catch (error) {
+      if (error instanceof InvalidCalendarError || error instanceof SlaHorizonError || error instanceof ClockError) return null;
+      throw error;
+    }
   }
 
   /** Inserts breach rows not recorded yet; rows already there (e.g. from before clocks were stored) are skipped. */

@@ -1,0 +1,44 @@
+name: Staging images
+
+# Builds and pushes the API and web images tagged with the commit SHA.
+# Deploying them is a separate, reviewed step: terraform apply -var image_tag=<sha>
+# (see docs/operations/staging.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: staging-images
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Build and push images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Repository variable, e.g. staging.helpharbor.example; the web build bakes in https://api.<domain>.
+      STAGING_DOMAIN: ${{ vars.STAGING_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check configuration
+        run: test -n "$STAGING_DOMAIN" || { echo "Set the STAGING_DOMAIN repository variable" >&2; exit 1; }
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          docker build --target api --build-arg APP_VERSION="$GITHUB_SHA" -t "$repo/helpharbor-api:$GITHUB_SHA" .
+          docker build --target web --build-arg API_BASE_URL="https://api.$STAGING_DOMAIN" -t "$repo/helpharbor-web:$GITHUB_SHA" .
+          docker push "$repo/helpharbor-api:$GITHUB_SHA"
+          docker push "$repo/helpharbor-web:$GITHUB_SHA"
+          echo "Deploy with: terraform apply -var-file=staging.tfvars -var image_tag=$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

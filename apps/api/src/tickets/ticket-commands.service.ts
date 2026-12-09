@@ -155,6 +155,12 @@ export class TicketCommandsService {
     ifMatch: IfMatch,
     update: TicketUpdate,
     now = new Date(),
+    /**
+     * Extra writes that must commit or fail with the update (e.g. deciding a
+     * triage suggestion). Runs in the same transaction after the ticket
+     * checks, also when nothing on the ticket changes; throwing aborts both.
+     */
+    alsoInTransaction?: (session: ClientSession, ticket: TicketDoc) => Promise<void>,
   ): Promise<CommandOutcome<TicketDetail>> {
     const expectedVersion = requireVersion(ifMatch);
     const tenantId = auth.tenant.id;
@@ -169,9 +175,11 @@ export class TicketCommandsService {
     }
 
     try {
-      const ticket = await this.inTransaction((session) =>
-        this.updateInTransaction(auth, ticketId, expectedVersion, update, now, session),
-      );
+      const ticket = await this.inTransaction(async (session) => {
+        const updated = await this.updateInTransaction(auth, ticketId, expectedVersion, update, now, session);
+        if (alsoInTransaction) await alsoInTransaction(session, updated);
+        return updated;
+      });
       return { status: HttpStatus.OK, replayed: false, ticket, body: await this.detail(tenantId, ticket, now) };
     } catch (error) {
       if (error instanceof StaleVersion) throw await this.versionConflict(tenantId, ticketId, now);
@@ -450,6 +458,11 @@ export class TicketCommandsService {
       ticket,
       body: { replayed: true, message: toTicketMessage(message), ticket: await this.detail(auth.tenant.id, ticket, now) },
     };
+  }
+
+  /** The ticket as `GET /api/v1/tickets/{id}` shows it, for commands outside this service. */
+  detailOf(tenantId: ObjectId, ticket: TicketDoc, now = new Date()): Promise<TicketDetail> {
+    return this.detail(tenantId, ticket, now);
   }
 
   private async detail(tenantId: ObjectId, ticket: TicketDoc, now: Date): Promise<TicketDetail> {

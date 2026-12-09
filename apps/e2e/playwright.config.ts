@@ -7,15 +7,26 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * The web build bakes in `API_BASE_URL`, so when changing E2E_API_PORT,
  * build the web app with the matching `API_BASE_URL`.
+ *
+ * Deployed environments (staging): set E2E_BASE_URL to the web origin and no
+ * servers are started. Inbound webhook calls then go through the web origin's
+ * `/api/*` proxy unless E2E_API_URL is set, and INBOUND_WEBHOOK_SECRET and
+ * SEED_DEMO_PASSWORD must be that environment's values.
  */
 const CI = Boolean(process.env.CI);
 const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3000);
 const API_PORT = Number(process.env.E2E_API_PORT ?? 4000);
-const WEB_URL = `http://localhost:${WEB_PORT}`;
-// The inbound tests sign webhook calls with this secret; the API below is started with it.
-// A reused local API must have been started with the same INBOUND_WEBHOOK_SECRET.
-process.env.INBOUND_WEBHOOK_SECRET ||= "e2e-only-inbound-secret-not-for-real-use";
-process.env.E2E_API_URL = `http://localhost:${API_PORT}`;
+const DEPLOYED_URL = process.env.E2E_BASE_URL?.replace(/\/+$/, "");
+const WEB_URL = DEPLOYED_URL ?? `http://localhost:${WEB_PORT}`;
+if (DEPLOYED_URL) {
+  if (!process.env.INBOUND_WEBHOOK_SECRET) throw new Error("Set INBOUND_WEBHOOK_SECRET to the deployed environment's secret");
+  process.env.E2E_API_URL ||= DEPLOYED_URL;
+} else {
+  // The inbound tests sign webhook calls with this secret; the API below is started with it.
+  // A reused local API must have been started with the same INBOUND_WEBHOOK_SECRET.
+  process.env.INBOUND_WEBHOOK_SECRET ||= "e2e-only-inbound-secret-not-for-real-use";
+  process.env.E2E_API_URL = `http://localhost:${API_PORT}`;
+}
 
 export default defineConfig({
   testDir: "./tests",
@@ -30,7 +41,7 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: [
+  webServer: DEPLOYED_URL ? undefined : [
     {
       command: "node dist/main.js",
       cwd: "../api",

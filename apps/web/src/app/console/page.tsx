@@ -8,6 +8,7 @@ import { SlaSummary } from "@/components/sla-badge";
 import { TicketPropertiesForm } from "@/components/ticket-properties-form";
 import { TicketQueue } from "@/components/ticket-queue";
 import { TicketTimeline } from "@/components/ticket-timeline";
+import { TriagePanel } from "@/components/triage-panel";
 import { fetchApiStatus } from "@/lib/api-status";
 import { loginUrl } from "@/lib/return-to";
 import { apiBaseUrl, apiGet, requireSession } from "@/lib/server-session";
@@ -145,6 +146,16 @@ export default async function ConsolePage({ searchParams }: Props) {
               <dd>{detail.firstRespondedAt ? formatDateTime(detail.firstRespondedAt, timeZone) : <span className="muted">Not yet</span>}</dd>
             </dl>
             <SlaSummary sla={detail.sla} now={now} timeZone={timeZone} />
+            {/* Keyed by version: after accepting or any other change it reads the suggestion and preview again. */}
+            <TriagePanel
+              key={`triage.${detail.id}.${detail.version}`}
+              ticketId={detail.id}
+              version={detail.version}
+              status={detail.status}
+              canDecide={canReply}
+              csrfToken={session.csrfToken}
+              timeZone={timeZone}
+            />
             <h3 className="pane__subheading">History</h3>
             <TicketTimeline timeline={timeline} names={names} currentUserId={session.user.id} timeZone={timeZone} />
             </>

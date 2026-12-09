@@ -88,4 +88,31 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, INBOUND_EMAIL_DOMAIN: "localhost" })).toThrow(ConfigValidationError);
     expect(() => loadConfig({ ...valid, INBOUND_SIGNATURE_TOLERANCE_SECONDS: "5" })).toThrow(ConfigValidationError);
   });
+
+  it("uses the mock AI provider by default and runs triage inline only under test", () => {
+    const base = { MONGODB_URI: "mongodb://localhost:27017/helpharbor", REDIS_URL: "redis://localhost:6379" };
+    expect(loadConfig(base)).toMatchObject({ AI_PROVIDER: "mock", AI_TRIAGE_QUEUE: "bullmq", AI_TIMEOUT_MS: 15_000 });
+    expect(loadConfig({ ...base, NODE_ENV: "test" }).AI_TRIAGE_QUEUE).toBe("inline");
+  });
+
+  it("requires a URL and model for hosted and local providers, and a key for hosted", () => {
+    const base = { MONGODB_URI: "mongodb://localhost:27017/helpharbor", REDIS_URL: "redis://localhost:6379" };
+    expect(() => loadConfig({ ...base, AI_PROVIDER: "hosted", AI_BASE_URL: "https://ai.example/v1", AI_MODEL: "m" })).toThrow(/AI_API_KEY/);
+    expect(() => loadConfig({ ...base, AI_PROVIDER: "local" })).toThrow(/AI_BASE_URL[\s\S]*AI_MODEL/);
+    expect(loadConfig({ ...base, AI_PROVIDER: "local", AI_BASE_URL: "http://127.0.0.1:11434/v1", AI_MODEL: "m", AI_API_KEY: "" })).toMatchObject({
+      AI_PROVIDER: "local",
+      AI_API_KEY: undefined,
+    });
+  });
+
+  it("defaults job retries and the log format, and bounds them", () => {
+    const config = loadConfig(valid);
+    expect([config.JOB_MAX_ATTEMPTS, config.JOB_BACKOFF_MS, config.LOG_FORMAT]).toEqual([3, 5000, "text"]);
+    expect(loadConfig({ ...valid, NODE_ENV: "production" }).LOG_FORMAT).toBe("json");
+    expect(loadConfig({ ...valid, NODE_ENV: "production", LOG_FORMAT: "text" }).LOG_FORMAT).toBe("text");
+    expect(() => loadConfig({ ...valid, JOB_MAX_ATTEMPTS: "0" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, JOB_MAX_ATTEMPTS: "11" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, JOB_BACKOFF_MS: "50" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, LOG_FORMAT: "xml" })).toThrow(ConfigValidationError);
+  });
 });

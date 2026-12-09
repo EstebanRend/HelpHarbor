@@ -4,7 +4,7 @@ import { DEMO, csrfToken, errorCode, signIn } from "./support";
 test.describe("forbidden access", () => {
   test("an agent does not see admin areas, and the API refuses them too", async ({ page }) => {
     await signIn(page, DEMO.pedro);
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("listitem")).toHaveText(["Queue"]);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("listitem")).toHaveText(["Queue", "Knowledge base"]);
 
     await page.goto("/settings/members");
     await expect(page.getByText("Only workspace admins can manage members.")).toBeVisible();

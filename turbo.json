@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["API_BASE_URL"],
+      "env": ["API_BASE_URL", "HELPHARBOR_WEB_STANDALONE"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "typecheck": {

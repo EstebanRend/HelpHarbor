@@ -1,5 +1,9 @@
 import type {
+  AiProviderName,
   BusinessWindow,
+  JobKind,
+  JobState,
+  KbVersionStatus,
   MacroVariable,
   SlaTargetName,
   SlaWeekday,
@@ -10,6 +14,9 @@ import type {
   TicketEventType,
   TicketPriority,
   TicketStatus,
+  TriageCategory,
+  TriageFailureCode,
+  TriageSuggestionStatus,
 } from "@helpharbor/contracts";
 import type { ObjectId } from "mongodb";
 
@@ -29,6 +36,10 @@ export const Collections = {
   slaCalendars: "sla_calendars",
   slaPolicies: "sla_policies",
   slaBreaches: "sla_breaches",
+  kbArticles: "kb_articles",
+  kbArticleVersions: "kb_article_versions",
+  triageSuggestions: "triage_suggestions",
+  jobRuns: "job_runs",
 } as const;
 
 export interface TenantDoc {
@@ -295,4 +306,132 @@ export interface SlaPolicyDoc {
   resolutionMins: number;
   createdBy: ObjectId | null;
   createdAt: Date;
+}
+
+/**
+ * Head of one knowledge-base article: which version is newest and which is
+ * published. Versions live in `kb_article_versions`; both are written in one
+ * transaction, and every change bumps `version` (the `ETag`).
+ */
+export interface KbArticleDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  /** Title of the newest version. */
+  title: string;
+  latestVersion: number;
+  latestStatus: KbVersionStatus;
+  publishedVersion: number | null;
+  /** Title of the published version, shown to people who only see published articles. */
+  publishedTitle: string | null;
+  version: number;
+  createdBy: ObjectId | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/**
+ * One numbered version of an article. Only a `draft` changes in place; once
+ * submitted its text is fixed, and a published version only ever moves on to
+ * `superseded`.
+ */
+export interface KbArticleVersionDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  articleId: ObjectId;
+  number: number;
+  status: KbVersionStatus;
+  title: string;
+  bodyMarkdown: string;
+  createdBy: ObjectId | null;
+  createdAt: Date;
+  editedBy: ObjectId | null;
+  editedAt: Date;
+  submittedAt: Date | null;
+  reviewNote: string | null;
+  reviewedBy: ObjectId | null;
+  publishedAt: Date | null;
+}
+
+/** Model metadata kept with a suggestion the AI provider produced (or failed to). */
+export interface TriageModelRunDoc {
+  provider: AiProviderName;
+  modelId: string;
+  promptVersion: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  latencyMs: number;
+}
+
+export interface TriageDecisionDoc {
+  decision: "accept" | "reject";
+  decidedBy: ObjectId;
+  decidedAt: Date;
+  reason: string | null;
+  appliedPriority: boolean;
+}
+
+/**
+ * A triage suggestion for one ticket. Stored apart from the ticket and never
+ * applied by the job: an agent accepts or rejects it. At most one is `queued`
+ * per ticket (partial unique index).
+ */
+export interface TriageSuggestionDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  ticketId: ObjectId;
+  /** Ticket version the job read; shown so a reviewer knows the ticket may have moved on. */
+  ticketVersion: number | null;
+  jobId: string;
+  status: TriageSuggestionStatus;
+  source: "rules" | "model" | null;
+  ruleId: string | null;
+  categoryId: TriageCategory | null;
+  priority: TicketPriority | null;
+  language: string | null;
+  confidence: number | null;
+  reasons: string[];
+  failureCode: TriageFailureCode | null;
+  model: TriageModelRunDoc | null;
+  /** Set once when an agent accepts or rejects a pending suggestion. Absent on suggestions stored before decisions existed. */
+  decision?: TriageDecisionDoc | null;
+  requestedBy: ObjectId;
+  requestedAt: Date;
+  completedAt: Date | null;
+}
+
+export interface JobAttemptDoc {
+  attempt: number;
+  startedAt: Date;
+  finishedAt: Date;
+  durationMs: number;
+  outcome: "completed" | "failed";
+  errorCode: string | null;
+}
+
+/**
+ * Progress of one background job in a workspace, written by the worker that
+ * runs it (or the request, with inline jobs). `jobId` is the BullMQ job ID.
+ * Jobs in `dead_letter` form the dead-letter list.
+ */
+export interface JobRunDoc {
+  _id: ObjectId;
+  jobId: string;
+  tenantId: ObjectId;
+  kind: JobKind;
+  subject: { type: "ticket"; id: ObjectId };
+  /** The record the job completes, e.g. the triage suggestion. */
+  resourceId: ObjectId;
+  state: JobState;
+  attempts: number;
+  maxAttempts: number;
+  manualRetries: number;
+  lastError: { code: string; attempt: number; at: Date } | null;
+  nextAttemptAt: Date | null;
+  history: JobAttemptDoc[];
+  /** Request that queued the job, so its logs can be followed into the worker. */
+  requestId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  completedAt: Date | null;
+  deadLetteredAt: Date | null;
 }

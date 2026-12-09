@@ -61,6 +61,14 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `REALTIME_PRESENCE_TTL_SECONDS` | API | `30` | Seconds a presence entry lives after the socket's last heartbeat (15–300); clients send a heartbeat every third of it |
 | `REALTIME_REDIS` | API | `true` (`false` under `NODE_ENV=test`) | Presence in Redis and the Socket.IO Redis adapter, so several API instances share rooms; `false` keeps both in the memory of one instance |
 | `REALTIME_RELAY_INTERVAL_MS` | API | `500` (`0` under `NODE_ENV=test`) | Milliseconds between outbox relay polls that publish committed ticket changes to connected consoles (0–60000); `0` turns live updates off |
+| `AI_PROVIDER` | API | `mock` | Where triage goes when no keyword rule decides: `mock` (deterministic, no network), `hosted` (OpenAI-compatible API, needs `AI_API_KEY`), `local` (OpenAI-compatible model server) or `off` (rules only). See `docs/ai/triage-and-knowledge-base.md` |
+| `AI_BASE_URL` / `AI_MODEL` | API | empty | Required for `hosted` and `local`: base URL up to `/v1` and the model name |
+| `AI_API_KEY` | API | empty | Required for `hosted`; never logged |
+| `AI_TIMEOUT_MS` | API | `15000` | A provider call taking longer fails the suggestion with `timeout` (500–120000) |
+| `AI_TRIAGE_QUEUE` | API | `bullmq` (`inline` under `NODE_ENV=test`) | `bullmq` runs triage jobs from the `ai-triage` queue on `REDIS_URL`; `inline` runs them inside the request |
+| `JOB_MAX_ATTEMPTS` | API | `3` | Attempts a background job gets (1–10). Model outages, timeouts and malformed answers are retried; the last attempt stores the failure. See `docs/operations/jobs-and-logging.md` |
+| `JOB_BACKOFF_MS` | API | `5000` | Wait before the second attempt (100–600000); each further attempt waits twice as long |
+| `LOG_FORMAT` | API | `json` in production, `text` otherwise | `json` writes one redacted JSON object per line with `requestId`/`jobId` |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |
@@ -92,6 +100,20 @@ pnpm seed
 - All companies, people and addresses are fictional and use the reserved `.example` domain; no real data is ever loaded.
 - Ids are fixed, so re-running the seed changes nothing. A password is only re-hashed when `SEED_DEMO_PASSWORD` changes.
 - The seed refuses an empty, short or placeholder password; the password lives only in your `.env`.
+
+### Indexes
+
+The API creates collections, validators and indexes when it starts. To do it
+without starting the API, or to check a database without changing it (after
+`pnpm build`):
+
+```bash
+pnpm --filter @helpharbor/api db:indexes        # apply, then verify
+pnpm --filter @helpharbor/api db:indexes:check  # verify only: exit 0 all match, 1 missing/different, 2 no connection
+```
+
+Staging runs the first command before every release; see
+[operations/staging.md](operations/staging.md).
 
 ### Synthetic tickets
 
@@ -127,6 +149,9 @@ Playwright starts the API (`apps/api/dist`) on port 4000 and `next start` on por
 - **checks**: `pnpm install --frozen-lockfile`, then lint, typecheck, tests and build, with the pnpm store cached between runs. The API tests start a throwaway `mongod` through `mongodb-memory-server` (downloaded once and cached), so auth and tenancy run against a real MongoDB without Docker. A Redis service container backs the tests that need Redis (SLA breach job, realtime presence and two API instances sharing rooms through the Redis adapter); locally they are skipped unless `HELPHARBOR_TEST_REDIS_URL` points at a Redis database they may flush, e.g. `redis://localhost:6379/15`
 - **e2e**: starts MongoDB with `./scripts/dev.sh infra`, builds, seeds with a throwaway password and runs the Playwright suite (sign-in, forbidden access, queue and conversation, inbound mail through the UI); the report and traces are uploaded when it fails
 - **infrastructure**: starts the Compose stack on a clean runner with `./scripts/dev.sh infra` and verifies a MongoDB transaction
+- **staging-config**: `terraform fmt`, `validate` and `test` for `infra/staging/` (mocked providers, no credentials), then builds the `api` and `web` images from the root `Dockerfile`
+
+The manual **Staging images** workflow pushes both images to GHCR tagged with the commit SHA; deploying them is described in [operations/staging.md](operations/staging.md).
 
 All jobs start from a fresh checkout, so a green run also confirms that a clean clone builds.
 

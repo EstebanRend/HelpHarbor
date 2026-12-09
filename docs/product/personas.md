@@ -44,5 +44,6 @@ All names and companies are synthetic. The demo tenant is **Acme Cloud**, a smal
 | Publish KB articles | ✓ | ✓ | — | — |
 | Read reports | ✓ | ✓ | — | — |
 | Manage members and roles | ✓ | — | — | — |
+| Inspect and retry failed background jobs | ✓ | ✓ | — | — |
 
 The matrix is enforced by the API, not the UI. `apps/api/test/tenant-isolation.e2e.spec.ts` checks every staff row for every seeded membership, and fails if this table and `ROLE_PERMISSIONS` disagree.
