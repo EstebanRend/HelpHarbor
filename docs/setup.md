@@ -101,6 +101,20 @@ pnpm seed
 - Ids are fixed, so re-running the seed changes nothing. A password is only re-hashed when `SEED_DEMO_PASSWORD` changes.
 - The seed refuses an empty, short or placeholder password; the password lives only in your `.env`.
 
+### Indexes
+
+The API creates collections, validators and indexes when it starts. To do it
+without starting the API, or to check a database without changing it (after
+`pnpm build`):
+
+```bash
+pnpm --filter @helpharbor/api db:indexes        # apply, then verify
+pnpm --filter @helpharbor/api db:indexes:check  # verify only: exit 0 all match, 1 missing/different, 2 no connection
+```
+
+Staging runs the first command before every release; see
+[operations/staging.md](operations/staging.md).
+
 ### Synthetic tickets
 
 The seed also writes 400 tickets (Acme Cloud 180, Globex Hosting 140, Tidewater Telecom 80) with about 1,100 messages, 160 customers and their ticket events (`apps/api/src/seed/synthetic-tickets.ts`):
@@ -135,6 +149,9 @@ Playwright starts the API (`apps/api/dist`) on port 4000 and `next start` on por
 - **checks**: `pnpm install --frozen-lockfile`, then lint, typecheck, tests and build, with the pnpm store cached between runs. The API tests start a throwaway `mongod` through `mongodb-memory-server` (downloaded once and cached), so auth and tenancy run against a real MongoDB without Docker. A Redis service container backs the tests that need Redis (SLA breach job, realtime presence and two API instances sharing rooms through the Redis adapter); locally they are skipped unless `HELPHARBOR_TEST_REDIS_URL` points at a Redis database they may flush, e.g. `redis://localhost:6379/15`
 - **e2e**: starts MongoDB with `./scripts/dev.sh infra`, builds, seeds with a throwaway password and runs the Playwright suite (sign-in, forbidden access, queue and conversation, inbound mail through the UI); the report and traces are uploaded when it fails
 - **infrastructure**: starts the Compose stack on a clean runner with `./scripts/dev.sh infra` and verifies a MongoDB transaction
+- **staging-config**: `terraform fmt`, `validate` and `test` for `infra/staging/` (mocked providers, no credentials), then builds the `api` and `web` images from the root `Dockerfile`
+
+The manual **Staging images** workflow pushes both images to GHCR tagged with the commit SHA; deploying them is described in [operations/staging.md](operations/staging.md).
 
 All jobs start from a fresh checkout, so a green run also confirms that a clean clone builds.
 

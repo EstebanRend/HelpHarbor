@@ -1,0 +1,7 @@
+# Copy to backend.hcl (git-ignored) and fill in. Any S3-compatible store works;
+# the bucket must have versioning and encryption at rest enabled.
+bucket       = "helpharbor-terraform-state"
+key          = "staging/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true
