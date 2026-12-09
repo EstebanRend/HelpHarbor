@@ -1,22 +1,25 @@
 import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
-import {
-  TRIAGE_PROMPT_VERSION,
-  guessLanguage,
-  matchTriageRules,
-  parseTriageOutput,
-  type TriageFailureCode,
-  type TriageSuggestion,
-} from "@helpharbor/contracts";
+import { type TicketDetail, type TriageDecision, type TriagePreview, type TriageSuggestion } from "@helpharbor/contracts";
 import { type Db, MongoServerError, ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
 import { APP_CONFIG, type AppConfig } from "../config/env";
 import { MONGO_DB } from "../database/database.module";
-import { Collections, type TriageModelRunDoc, type TriageSuggestionDoc } from "../database/documents";
+import {
+  Collections,
+  type TicketDoc,
+  type TriageDecisionDoc,
+  type TriageSuggestionDoc,
+} from "../database/documents";
 import { TenantScopedCollection } from "../database/tenant-scoped-collection";
 import { ApiError } from "../http/api-error";
+import { SlaService } from "../sla/sla.service";
+import { toTicketSla } from "../sla/sla-terms";
+import type { IfMatch } from "../tickets/presenters";
+import { requireVersion, TicketCommandsService } from "../tickets/ticket-commands.service";
 import { TicketStore } from "../tickets/ticket-store";
-import { AI_PROVIDER, type AiCallMetadata, type AiProvider, AiProviderError } from "./ai-provider";
-import { TRIAGE_SYSTEM_PROMPT, triageInput } from "./triage-prompt";
+import { AI_PROVIDER, type AiProvider } from "./ai-provider";
+import { decideTriage } from "./triage-decide";
+import { triageInput } from "./triage-prompt";
 
 const DUPLICATE_KEY = 11000;
 const LIST_LIMIT = 20;
@@ -36,39 +39,18 @@ export function toTriageSuggestion(doc: TriageSuggestionDoc): TriageSuggestion {
     reasons: doc.reasons,
     failureCode: doc.failureCode,
     model: doc.model,
+    ticketVersion: doc.ticketVersion,
+    decision: doc.decision
+      ? {
+          decision: doc.decision.decision,
+          decidedBy: doc.decision.decidedBy.toHexString(),
+          decidedAt: doc.decision.decidedAt.toISOString(),
+          reason: doc.decision.reason,
+          appliedPriority: doc.decision.appliedPriority,
+        }
+      : null,
     requestedAt: doc.requestedAt.toISOString(),
     completedAt: doc.completedAt?.toISOString() ?? null,
-  };
-}
-
-function modelRun(call: AiCallMetadata): TriageModelRunDoc {
-  return {
-    provider: call.provider,
-    modelId: call.modelId,
-    promptVersion: TRIAGE_PROMPT_VERSION,
-    inputTokens: call.inputTokens,
-    outputTokens: call.outputTokens,
-    latencyMs: call.latencyMs,
-  };
-}
-
-type Outcome = Pick<
-  TriageSuggestionDoc,
-  "status" | "source" | "ruleId" | "categoryId" | "priority" | "language" | "confidence" | "reasons" | "failureCode" | "model"
->;
-
-function failed(code: TriageFailureCode, model: TriageModelRunDoc | null): Outcome {
-  return {
-    status: "failed",
-    source: null,
-    ruleId: null,
-    categoryId: null,
-    priority: null,
-    language: null,
-    confidence: null,
-    reasons: [],
-    failureCode: code,
-    model,
   };
 }
 
@@ -89,6 +71,8 @@ export class TriageService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(AI_PROVIDER) private readonly provider: AiProvider | null,
     private readonly store: TicketStore,
+    private readonly commands: TicketCommandsService,
+    private readonly sla: SlaService,
   ) {
     this.suggestions = new TenantScopedCollection(db.collection<TriageSuggestionDoc>(Collections.triageSuggestions));
   }
@@ -138,6 +122,7 @@ export class TriageService {
       reasons: [],
       failureCode: null,
       model: null,
+      decision: null,
       requestedBy: auth.user._id,
       requestedAt: now,
       completedAt: null,
@@ -172,7 +157,9 @@ export class TriageService {
       { sort: { occurredAt: 1, _id: 1 } },
     );
     const input = triageInput(ticket.subject, first?.bodyText ?? "");
-    const outcome = await this.decide(input);
+    const outcome = await decideTriage(input, this.provider, this.config.AI_TIMEOUT_MS, (error) =>
+      this.logger.warn(`triage provider ${this.provider?.name ?? "?"} failed: ${error.code} (${error.message})`),
+    );
 
     const completed = await this.suggestions.findOneAndUpdate(
       { tenantId, _id: suggestionId, status: "queued" },
@@ -206,53 +193,116 @@ export class TriageService {
     return newest._id;
   }
 
-  private async decide(input: string): Promise<Outcome> {
-    const rule = matchTriageRules(input);
-    if (rule) {
-      return {
-        status: "pending",
-        source: "rules",
-        ruleId: rule.ruleId,
-        categoryId: rule.category,
-        priority: rule.priority,
-        language: guessLanguage(input),
-        confidence: 1,
-        reasons: [rule.reason],
-        failureCode: null,
-        model: null,
-      };
+  /**
+   * What accepting a suggestion would do to the ticket now: the priority
+   * change and the SLA terms it would get. Reads only.
+   */
+  async preview(auth: TenantAuthContext, ticketId: ObjectId, suggestionId: ObjectId, now = new Date()): Promise<TriagePreview> {
+    const tenantId = auth.tenant.id;
+    const ticket = await this.ticketOf(tenantId, ticketId);
+    const doc = await this.suggestionOf(tenantId, ticketId, suggestionId);
+    const target = doc.priority;
+    const priorityChange = target !== null && target !== ticket.priority;
+    let sla: TriagePreview["sla"] = null;
+    if (ticket.sla) {
+      const current = toTicketSla(ticket.sla);
+      if (!priorityChange) {
+        sla = { current, suggested: current, breachesNow: [] };
+      } else {
+        const preview = await this.sla.previewPriorityChange(ticket, target, now);
+        if (preview) sla = { current, suggested: toTicketSla(preview.sla), breachesNow: preview.breachesNow };
+      }
     }
-    if (!this.provider) return failed("ai_disabled", null);
-
-    let result;
-    try {
-      result = await this.provider.generateObject({
-        task: "triage",
-        promptVersion: TRIAGE_PROMPT_VERSION,
-        system: TRIAGE_SYSTEM_PROMPT,
-        input,
-        timeoutMs: this.config.AI_TIMEOUT_MS,
-      });
-    } catch (error) {
-      if (!(error instanceof AiProviderError)) throw error;
-      this.logger.warn(`triage provider ${this.provider.name} failed: ${error.code} (${error.message})`);
-      return failed(error.code, modelRun({ provider: this.provider.name, modelId: this.provider.modelId, inputTokens: null, outputTokens: null, latencyMs: error.latencyMs }));
-    }
-    const parsed = parseTriageOutput(result.raw);
-    if (!parsed.ok) return failed(parsed.code, modelRun(result));
-    const { output } = parsed;
     return {
-      status: "pending",
-      source: "model",
-      ruleId: null,
-      categoryId: output.categoryId,
-      priority: output.priority,
-      language: output.language,
-      confidence: output.confidence,
-      reasons: output.reasons,
-      failureCode: null,
-      model: modelRun(result),
+      suggestion: toTriageSuggestion(doc),
+      ticket: { id: ticket._id.toHexString(), version: ticket.version, priority: ticket.priority },
+      ticketChanged: doc.ticketVersion !== null && doc.ticketVersion !== ticket.version,
+      priorityChange,
+      sla,
     };
+  }
+
+  /**
+   * Accepts or rejects a pending suggestion, once. Accepting needs the
+   * ticket's `If-Match` and sets the suggested priority through the ticket
+   * commands (events, SLA re-targeting, outbox), marking the suggestion in
+   * the same transaction; rejecting touches only the suggestion.
+   */
+  async decideSuggestion(
+    auth: TenantAuthContext,
+    ticketId: ObjectId,
+    suggestionId: ObjectId,
+    ifMatch: IfMatch,
+    decision: TriageDecision,
+    now = new Date(),
+  ): Promise<{ suggestion: TriageSuggestionDoc; ticket: TicketDoc; detail: TicketDetail }> {
+    const tenantId = auth.tenant.id;
+    const pending = { tenantId, ticketId, _id: suggestionId, status: "pending" as const };
+
+    if (decision.decision === "reject") {
+      const ticket = await this.ticketOf(tenantId, ticketId);
+      const record: TriageDecisionDoc = {
+        decision: "reject",
+        decidedBy: auth.user._id,
+        decidedAt: now,
+        reason: decision.reason ? decision.reason : null,
+        appliedPriority: false,
+      };
+      const rejected = await this.suggestions.findOneAndUpdate(
+        pending,
+        { $set: { status: "rejected", decision: record } },
+        { returnDocument: "after" },
+      );
+      if (!rejected) throw await this.notPending(tenantId, ticketId, suggestionId);
+      this.logger.log(`triage ${rejected.jobId}: rejected`);
+      return { suggestion: rejected, ticket, detail: await this.commands.detailOf(tenantId, ticket, now) };
+    }
+
+    requireVersion(ifMatch);
+    // Checked before the transaction so an unknown or decided suggestion answers without touching the ticket.
+    const before = await this.suggestionOf(tenantId, ticketId, suggestionId);
+    if (before.status !== "pending" || before.priority === null) throw await this.notPending(tenantId, ticketId, suggestionId);
+    const priority = before.priority;
+
+    let accepted: TriageSuggestionDoc | null = null;
+    const outcome = await this.commands.update(auth, ticketId, ifMatch, { priority }, now, async (session, ticket) => {
+      const record: TriageDecisionDoc = {
+        decision: "accept",
+        decidedBy: auth.user._id,
+        decidedAt: now,
+        reason: null,
+        appliedPriority: ticket.version !== requireVersion(ifMatch),
+      };
+      accepted = await this.suggestions.findOneAndUpdate(
+        { ...pending, priority },
+        { $set: { status: "accepted", decision: record } },
+        { returnDocument: "after", session },
+      );
+      if (!accepted) throw await this.notPending(tenantId, ticketId, suggestionId);
+    });
+    const doc = accepted as TriageSuggestionDoc | null;
+    if (!doc) throw new Error("accepted suggestion missing after commit");
+    this.logger.log(`triage ${doc.jobId}: accepted (${doc.decision?.appliedPriority ? "priority applied" : "priority unchanged"})`);
+    return { suggestion: doc, ticket: outcome.ticket, detail: outcome.body };
+  }
+
+  private async suggestionOf(tenantId: ObjectId, ticketId: ObjectId, suggestionId: ObjectId): Promise<TriageSuggestionDoc> {
+    const doc = await this.suggestions.findOne({ tenantId, ticketId, _id: suggestionId });
+    if (!doc) throw ApiError.notFound("Triage suggestion");
+    return doc;
+  }
+
+  /** 409 `suggestion_not_pending` with the suggestion as it is now (404 when it does not exist). */
+  private async notPending(tenantId: ObjectId, ticketId: ObjectId, suggestionId: ObjectId): Promise<ApiError> {
+    const current = await this.suggestions.findOne({ tenantId, ticketId, _id: suggestionId });
+    if (!current) return ApiError.notFound("Triage suggestion");
+    return new ApiError(
+      HttpStatus.CONFLICT,
+      "suggestion_not_pending",
+      `This suggestion is ${current.status} and can no longer be accepted or rejected`,
+      undefined,
+      { suggestion: toTriageSuggestion(current) },
+    );
   }
 
   private async ticketOf(tenantId: ObjectId, ticketId: ObjectId) {

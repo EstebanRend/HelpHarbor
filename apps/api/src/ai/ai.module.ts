@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config/env";
+import { SlaModule } from "../sla/sla.module";
 import { TicketsModule } from "../tickets/tickets.module";
 import { AI_PROVIDER, type AiProvider } from "./ai-provider";
 import { MockAiProvider } from "./mock-ai.provider";
@@ -27,7 +28,7 @@ export function createAiProvider(config: AppConfig): AiProvider | null {
 }
 
 @Module({
-  imports: [TicketsModule],
+  imports: [TicketsModule, SlaModule],
   controllers: [TriageController],
   providers: [
     { provide: AI_PROVIDER, inject: [APP_CONFIG], useFactory: createAiProvider },

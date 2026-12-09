@@ -359,6 +359,14 @@ export interface TriageModelRunDoc {
   latencyMs: number;
 }
 
+export interface TriageDecisionDoc {
+  decision: "accept" | "reject";
+  decidedBy: ObjectId;
+  decidedAt: Date;
+  reason: string | null;
+  appliedPriority: boolean;
+}
+
 /**
  * A triage suggestion for one ticket. Stored apart from the ticket and never
  * applied by the job: an agent accepts or rejects it. At most one is `queued`
@@ -381,6 +389,8 @@ export interface TriageSuggestionDoc {
   reasons: string[];
   failureCode: TriageFailureCode | null;
   model: TriageModelRunDoc | null;
+  /** Set once when an agent accepts or rejects a pending suggestion. Absent on suggestions stored before decisions existed. */
+  decision?: TriageDecisionDoc | null;
   requestedBy: ObjectId;
   requestedAt: Date;
   completedAt: Date | null;

@@ -22,6 +22,7 @@ import {
   TRIAGE_CATEGORY_IDS,
   TRIAGE_FAILURE_CODES,
   TRIAGE_SUGGESTION_STATUSES,
+  TRIAGE_DECISION_REASON_MAX,
 } from "@helpharbor/contracts";
 import type { Db, Document, IndexDescription } from "mongodb";
 import { Collections } from "./documents";
@@ -524,6 +525,18 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
               inputTokens: { bsonType: ["int", "long", "null"], minimum: 0 },
               outputTokens: { bsonType: ["int", "long", "null"], minimum: 0 },
               latencyMs: { bsonType: ["int", "long", "double"], minimum: 0 },
+            },
+          },
+          decision: {
+            bsonType: ["object", "null"],
+            required: ["decision", "decidedBy", "decidedAt", "reason", "appliedPriority"],
+            additionalProperties: false,
+            properties: {
+              decision: { enum: ["accept", "reject"] },
+              decidedBy: objectId,
+              decidedAt: date,
+              reason: { bsonType: ["string", "null"], maxLength: TRIAGE_DECISION_REASON_MAX },
+              appliedPriority: { bsonType: "bool" },
             },
           },
           requestedBy: objectId,

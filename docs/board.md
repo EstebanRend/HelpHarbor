@@ -10,7 +10,7 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 | 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | done |
 | 05 | SLA policies, macros & breach checks | Calendar editor, policy snapshots, breach events emitted exactly once | done |
 | 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | done |
-| 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | in progress |
+| 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | done |
 | 08 | Jobs, observability & staging | Retries and dead-letter queue, structured logs, staging environment | todo |
 | 09 | Cited reply drafts | Hybrid retrieval with tenant filter, citation validator, draft panel | todo |
 | 10 | Reports & KB gaps | SLA aggregations, daily rollups, KB gap report, safe CSV export | todo |

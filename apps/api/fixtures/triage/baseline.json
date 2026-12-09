@@ -1,0 +1,390 @@
+{
+  "promptVersion": "triage.v1",
+  "provider": "mock",
+  "modelId": "mock-triage-1",
+  "labelVersion": 1,
+  "metrics": {
+    "total": 150,
+    "decided": {
+      "rules": 24,
+      "model": 126,
+      "failed": 0
+    },
+    "category": {
+      "correct": 101,
+      "accuracy": 0.673
+    },
+    "priority": {
+      "correct": 73,
+      "accuracy": 0.487
+    },
+    "language": {
+      "correct": 61,
+      "accuracy": 0.407
+    },
+    "bySource": {
+      "rules": {
+        "correct": 24,
+        "precision": 1
+      },
+      "model": {
+        "correct": 77,
+        "precision": 0.611
+      }
+    },
+    "perCategory": {
+      "billing": {
+        "support": 19,
+        "predicted": 17,
+        "correct": 15,
+        "precision": 0.882,
+        "recall": 0.789
+      },
+      "account_access": {
+        "support": 19,
+        "predicted": 16,
+        "correct": 15,
+        "precision": 0.938,
+        "recall": 0.789
+      },
+      "outage": {
+        "support": 19,
+        "predicted": 11,
+        "correct": 11,
+        "precision": 1,
+        "recall": 0.579
+      },
+      "bug": {
+        "support": 19,
+        "predicted": 11,
+        "correct": 11,
+        "precision": 1,
+        "recall": 0.579
+      },
+      "how_to": {
+        "support": 19,
+        "predicted": 65,
+        "correct": 19,
+        "precision": 0.292,
+        "recall": 1
+      },
+      "feature_request": {
+        "support": 19,
+        "predicted": 13,
+        "correct": 13,
+        "precision": 1,
+        "recall": 0.684
+      },
+      "security": {
+        "support": 18,
+        "predicted": 6,
+        "correct": 6,
+        "precision": 1,
+        "recall": 0.333
+      },
+      "cancellation": {
+        "support": 18,
+        "predicted": 11,
+        "correct": 11,
+        "precision": 1,
+        "recall": 0.611
+      }
+    },
+    "categoryMistakes": [
+      {
+        "id": "T007",
+        "expected": "billing",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T009",
+        "expected": "billing",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T017",
+        "expected": "billing",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T019",
+        "expected": "billing",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T023",
+        "expected": "account_access",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T028",
+        "expected": "account_access",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T033",
+        "expected": "account_access",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T038",
+        "expected": "account_access",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T042",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T043",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T045",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T047",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T052",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T053",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T055",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T057",
+        "expected": "outage",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T062",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T064",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T065",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T066",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T072",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T074",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T075",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T076",
+        "expected": "bug",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T100",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T101",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T104",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T110",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T111",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T114",
+        "expected": "feature_request",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T117",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T118",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T120",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T121",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T122",
+        "expected": "security",
+        "got": "billing",
+        "source": "model"
+      },
+      {
+        "id": "T123",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T124",
+        "expected": "security",
+        "got": "account_access",
+        "source": "model"
+      },
+      {
+        "id": "T127",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T128",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T130",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T131",
+        "expected": "security",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T132",
+        "expected": "security",
+        "got": "billing",
+        "source": "model"
+      },
+      {
+        "id": "T136",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T137",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T139",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T141",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T146",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T147",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      },
+      {
+        "id": "T149",
+        "expected": "cancellation",
+        "got": "how_to",
+        "source": "model"
+      }
+    ]
+  }
+}

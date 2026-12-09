@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { maskPii } from "./masking";
-import { TRIAGE_CATEGORY_IDS, TRIAGE_RULES, guessLanguage, matchTriageRules, parseTriageOutput } from "./triage";
+import { TRIAGE_CATEGORY_IDS, TRIAGE_DECISION_REASON_MAX, TRIAGE_RULES, TriageDecisionSchema, guessLanguage, matchTriageRules, parseTriageOutput } from "./triage";
 
 describe("maskPii", () => {
   it("masks emails, Luhn-valid card numbers and phone numbers", () => {
@@ -53,5 +53,20 @@ describe("guessLanguage", () => {
     expect(guessLanguage("Hello, I have a problem with my invoice and the export is not working")).toBe("en");
     expect(guessLanguage("Bonjour, je ne peux pas me connecter à mon compte, merci")).toBe("fr");
     expect(guessLanguage("Invoice?")).toBe("und");
+  });
+});
+
+describe("TriageDecisionSchema", () => {
+  it("accepts accept and reject with an optional trimmed reason", () => {
+    expect(TriageDecisionSchema.parse({ decision: "accept" })).toEqual({ decision: "accept" });
+    expect(TriageDecisionSchema.parse({ decision: "reject" })).toEqual({ decision: "reject" });
+    expect(TriageDecisionSchema.parse({ decision: "reject", reason: "  Not billing  " })).toEqual({ decision: "reject", reason: "Not billing" });
+  });
+
+  it("refuses smuggled fields, reasons on accept and over-long reasons", () => {
+    expect(TriageDecisionSchema.safeParse({ decision: "accept", priority: "low" }).success).toBe(false);
+    expect(TriageDecisionSchema.safeParse({ decision: "accept", reason: "because" }).success).toBe(false);
+    expect(TriageDecisionSchema.safeParse({ decision: "reject", reason: "x".repeat(TRIAGE_DECISION_REASON_MAX + 1) }).success).toBe(false);
+    expect(TriageDecisionSchema.safeParse({ decision: "maybe" }).success).toBe(false);
   });
 });

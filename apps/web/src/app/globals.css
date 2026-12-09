@@ -885,3 +885,130 @@ body {
   border-left: 3px solid var(--border);
   color: var(--muted);
 }
+
+/* Triage suggestion panel */
+.triage {
+  margin-bottom: 1rem;
+}
+
+.triage button {
+  font: inherit;
+  padding: 0.4rem 0.7rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.triage button.button-secondary {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+
+.triage button:disabled {
+  opacity: 0.7;
+}
+
+.triage__card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.5rem;
+  background: var(--surface);
+}
+
+.triage__card--superseded,
+.triage__card--rejected {
+  opacity: 0.75;
+}
+
+.triage__chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+}
+
+.chip {
+  font-size: 0.8125rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #b9c7dd;
+  background: #eef3fb;
+  color: #17345f;
+}
+
+.chip--muted {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.chip--priority-urgent {
+  border-color: #c9302c;
+  background: #fbeceb;
+  color: #8a1f1c;
+}
+
+.chip--priority-high {
+  border-color: #d48a1a;
+  background: #fdf3e3;
+  color: #6b4306;
+}
+
+.triage__reasons {
+  margin: 0.25rem 0 0.5rem;
+  padding-left: 1.1rem;
+  font-size: 0.875rem;
+}
+
+.triage__failure {
+  font-size: 0.875rem;
+  color: #6b4306;
+}
+
+.triage__sla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.triage__sla th,
+.triage__sla td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.25rem 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.triage__breach {
+  color: #8a1f1c;
+}
+
+.triage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.triage__reject {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.triage__reject label {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.triage__reject input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  min-width: 0;
+}

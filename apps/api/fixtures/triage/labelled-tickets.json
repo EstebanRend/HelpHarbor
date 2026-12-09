@@ -1,0 +1,1506 @@
+{
+  "description": "Synthetic, fictional support tickets with a human label each (category, priority, language). Used to measure the triage pipeline; never sent to a model by tests.",
+  "labelVersion": 1,
+  "cases": [
+    {
+      "id": "T001",
+      "subject": "Charged twice this month",
+      "body": "Hi, my card was charged twice for the the dashboard plan this month. Can you refund one of them?",
+      "label": {
+        "category": "billing",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T002",
+      "subject": "Invoice address wrong",
+      "body": "The invoice for October has our old company address. Please send a corrected one.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T003",
+      "subject": "VAT number missing",
+      "body": "Our VAT number is not on the last bill for the reports module. We need it for our accounts.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T004",
+      "subject": "Payment method update",
+      "body": "How can I change the credit card we pay with? The old one expires next week.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T005",
+      "subject": "Price went up?",
+      "body": "We were billed more than last month for the inbox and nobody told us about a price change.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T006",
+      "subject": "Factura duplicada",
+      "body": "Hola, me llegó la factura de noviembre dos veces y el pago se cobró dos veces. ¿Pueden revisarlo por favor?",
+      "label": {
+        "category": "billing",
+        "priority": "high",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T007",
+      "subject": "Cobro incorrecto",
+      "body": "Buenos días, el cobro de este mes no corresponde con el plan que tengo. Por favor revisen mi cuenta.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T008",
+      "subject": "Need a receipt",
+      "body": "Could you send me a receipt for the annual payment? Finance is asking for it.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T009",
+      "subject": "Fatura errada",
+      "body": "Olá, a fatura deste mês veio com um valor errado. Não consigo entender o que foi cobrado, por favor.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "pt"
+      }
+    },
+    {
+      "id": "T010",
+      "subject": "Trial converted to paid",
+      "body": "My trial for the inbox turned into a paid subscription without warning. I'd like the charge reversed.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T011",
+      "subject": "Charged twice this month",
+      "body": "Hello team, hi, my card was charged twice for the the reports module plan this month. Can you refund one of them? Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T012",
+      "subject": "Invoice address wrong",
+      "body": "Hello team, the invoice for October has our old company address. Please send a corrected one. Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T013",
+      "subject": "VAT number missing",
+      "body": "Hello team, our VAT number is not on the last bill for the inbox. We need it for our accounts. Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T014",
+      "subject": "Payment method update",
+      "body": "Hello team, how can I change the credit card we pay with? The old one expires next week. Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T015",
+      "subject": "Price went up?",
+      "body": "Hello team, we were billed more than last month for the mobile app and nobody told us about a price change. Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T016",
+      "subject": "Factura duplicada",
+      "body": "Hola, me llegó la factura de noviembre dos veces y el pago se cobró dos veces. ¿Pueden revisarlo por favor? Saludos.",
+      "label": {
+        "category": "billing",
+        "priority": "high",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T017",
+      "subject": "Cobro incorrecto",
+      "body": "Buenos días, el cobro de este mes no corresponde con el plan que tengo. Por favor revisen mi cuenta. Saludos.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T018",
+      "subject": "Need a receipt",
+      "body": "Hello team, could you send me a receipt for the annual payment? Finance is asking for it. Thanks.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T019",
+      "subject": "Fatura errada",
+      "body": "Olá, a fatura deste mês veio com um valor errado. Não consigo entender o que foi cobrado, por favor. Obrigado.",
+      "label": {
+        "category": "billing",
+        "priority": "normal",
+        "language": "pt"
+      }
+    },
+    {
+      "id": "T020",
+      "subject": "Can't log in",
+      "body": "I can't log in since this morning, it says my password is wrong but I haven't changed it.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T021",
+      "subject": "2FA codes not working",
+      "body": "The two-factor codes from my app are rejected every time. I'm stuck at the sign in screen.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T022",
+      "subject": "Reset email never arrives",
+      "body": "I asked for a password reset three times and no email arrived. Checked spam too.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T023",
+      "subject": "New phone, lost authenticator",
+      "body": "I changed phones and lost my authenticator. How do I get back into the inbox?",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T024",
+      "subject": "Locked out after attempts",
+      "body": "My colleague got locked out after too many attempts. Can you unlock her?",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T025",
+      "subject": "No puedo entrar",
+      "body": "Hola, no puedo iniciar sesión en mi cuenta, me dice que la contraseña es incorrecta. Por favor ayuda.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T026",
+      "subject": "SSO loop",
+      "body": "Single sign-on sends me back to the login page in a loop for the reports module.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T027",
+      "subject": "Change login email",
+      "body": "I need to change the email I use to sign in because I'm leaving my old address.",
+      "label": {
+        "category": "account_access",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T028",
+      "subject": "Impossible de me connecter",
+      "body": "Bonjour, je ne peux pas me connecter à mon compte depuis hier. Le mot de passe est refusé. Merci de votre aide.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "fr"
+      }
+    },
+    {
+      "id": "T029",
+      "subject": "Session keeps expiring",
+      "body": "I get signed out every few minutes in the dashboard and have to log in again.",
+      "label": {
+        "category": "account_access",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T030",
+      "subject": "Can't log in",
+      "body": "Hello team, i can't log in since this morning, it says my password is wrong but I haven't changed it. Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T031",
+      "subject": "2FA codes not working",
+      "body": "Hello team, the two-factor codes from my app are rejected every time. I'm stuck at the sign in screen. Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T032",
+      "subject": "Reset email never arrives",
+      "body": "Hello team, i asked for a password reset three times and no email arrived. Checked spam too. Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T033",
+      "subject": "New phone, lost authenticator",
+      "body": "Hello team, i changed phones and lost my authenticator. How do I get back into the mobile app? Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T034",
+      "subject": "Locked out after attempts",
+      "body": "Hello team, my colleague got locked out after too many attempts. Can you unlock her? Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T035",
+      "subject": "No puedo entrar",
+      "body": "Hola, no puedo iniciar sesión en mi cuenta, me dice que la contraseña es incorrecta. Por favor ayuda. Saludos.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T036",
+      "subject": "SSO loop",
+      "body": "Hello team, single sign-on sends me back to the login page in a loop for the inbox. Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T037",
+      "subject": "Change login email",
+      "body": "Hello team, i need to change the email I use to sign in because I'm leaving my old address. Thanks.",
+      "label": {
+        "category": "account_access",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T038",
+      "subject": "Impossible de me connecter",
+      "body": "Bonjour, je ne peux pas me connecter à mon compte depuis hier. Le mot de passe est refusé. Merci de votre aide. Cordialement.",
+      "label": {
+        "category": "account_access",
+        "priority": "high",
+        "language": "fr"
+      }
+    },
+    {
+      "id": "T039",
+      "subject": "Everything is down",
+      "body": "Our whole team gets a 503 error on every page. Is there an outage?",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T040",
+      "subject": "API not responding",
+      "body": "The API has stopped responding for all our calls since 14:05 UTC. Production is blocked.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T041",
+      "subject": "The inbox unreachable",
+      "body": "The inbox is unreachable from our offices and from home. Nothing loads.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T042",
+      "subject": "Very slow and timing out",
+      "body": "Pages take a minute and then time out for all users in our account.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T043",
+      "subject": "Webhooks stopped",
+      "body": "We stopped receiving webhooks about an hour ago, for every event type.",
+      "label": {
+        "category": "outage",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T044",
+      "subject": "Servicio caído",
+      "body": "Hola, la plataforma está caída para todos los usuarios de nuestra empresa desde hace una hora.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T045",
+      "subject": "Status page says operational",
+      "body": "Your status page says operational but our dashboards show no data for the last 30 minutes.",
+      "label": {
+        "category": "outage",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T046",
+      "subject": "Region EU down?",
+      "body": "Is the EU region down? None of our EU customers can load the inbox.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T047",
+      "subject": "Dienst nicht erreichbar",
+      "body": "Hallo, der Dienst ist seit heute Morgen nicht erreichbar. Ich kann nicht arbeiten, bitte helfen Sie mit einer Lösung.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T048",
+      "subject": "Uploads failing for everyone",
+      "body": "File uploads fail for every user with a gateway timeout.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T049",
+      "subject": "Everything is down",
+      "body": "Hello team, our whole team gets a 503 error on every page. Is there an outage? Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T050",
+      "subject": "API not responding",
+      "body": "Hello team, the API has stopped responding for all our calls since 14:05 UTC. Production is blocked. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T051",
+      "subject": "The mobile app unreachable",
+      "body": "Hello team, the mobile app is unreachable from our offices and from home. Nothing loads. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T052",
+      "subject": "Very slow and timing out",
+      "body": "Hello team, pages take a minute and then time out for all users in our account. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T053",
+      "subject": "Webhooks stopped",
+      "body": "Hello team, we stopped receiving webhooks about an hour ago, for every event type. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T054",
+      "subject": "Servicio caído",
+      "body": "Hola, la plataforma está caída para todos los usuarios de nuestra empresa desde hace una hora. Saludos.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T055",
+      "subject": "Status page says operational",
+      "body": "Hello team, your status page says operational but our dashboards show no data for the last 30 minutes. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T056",
+      "subject": "Region EU down?",
+      "body": "Hello team, is the EU region down? None of our EU customers can load the mobile app. Thanks.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T057",
+      "subject": "Dienst nicht erreichbar",
+      "body": "Hallo, der Dienst ist seit heute Morgen nicht erreichbar. Ich kann nicht arbeiten, bitte helfen Sie mit einer Lösung. Danke.",
+      "label": {
+        "category": "outage",
+        "priority": "urgent",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T058",
+      "subject": "Export has wrong dates",
+      "body": "The CSV export from the customer portal shows dates one day off for every row.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T059",
+      "subject": "Button does nothing",
+      "body": "The save button in settings does nothing when I click it. No error shown.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T060",
+      "subject": "Error when filtering",
+      "body": "When I filter by tag I get an error message 'Something went wrong'.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T061",
+      "subject": "Chart is broken",
+      "body": "The weekly chart in the mobile app is broken in Firefox, the bars overlap.",
+      "label": {
+        "category": "bug",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T062",
+      "subject": "Data disappeared",
+      "body": "After editing a record yesterday, half of its notes disappeared. This is a serious problem for us.",
+      "label": {
+        "category": "bug",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T063",
+      "subject": "Error al guardar",
+      "body": "Hola, cuando intento guardar un cliente nuevo aparece un error y no se guarda nada.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T064",
+      "subject": "Search returns nothing",
+      "body": "Search returns no results even for names I can see in the list.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T065",
+      "subject": "Emails sent twice",
+      "body": "Every notification from the dashboard is being sent twice to our customers.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T066",
+      "subject": "Fehler beim Export",
+      "body": "Beim Export der Berichte kommt immer eine Fehlermeldung und die Datei ist leer. Ich kann das nicht nutzen.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T067",
+      "subject": "Timezone wrong on reports",
+      "body": "Reports show times in UTC even though my profile is set to Madrid.",
+      "label": {
+        "category": "bug",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T068",
+      "subject": "Export has wrong dates",
+      "body": "Hello team, the CSV export from the dashboard shows dates one day off for every row. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T069",
+      "subject": "Button does nothing",
+      "body": "Hello team, the save button in settings does nothing when I click it. No error shown. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T070",
+      "subject": "Error when filtering",
+      "body": "Hello team, when I filter by tag I get an error message 'Something went wrong'. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T071",
+      "subject": "Chart is broken",
+      "body": "Hello team, the weekly chart in the customer portal is broken in Firefox, the bars overlap. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T072",
+      "subject": "Data disappeared",
+      "body": "Hello team, after editing a record yesterday, half of its notes disappeared. This is a serious problem for us. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T073",
+      "subject": "Error al guardar",
+      "body": "Hola, cuando intento guardar un cliente nuevo aparece un error y no se guarda nada. Saludos.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T074",
+      "subject": "Search returns nothing",
+      "body": "Hello team, search returns no results even for names I can see in the list. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T075",
+      "subject": "Emails sent twice",
+      "body": "Hello team, every notification from the reports module is being sent twice to our customers. Thanks.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T076",
+      "subject": "Fehler beim Export",
+      "body": "Beim Export der Berichte kommt immer eine Fehlermeldung und die Datei ist leer. Ich kann das nicht nutzen. Danke.",
+      "label": {
+        "category": "bug",
+        "priority": "normal",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T077",
+      "subject": "Export contacts",
+      "body": "How do I export all my contacts to a spreadsheet?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T078",
+      "subject": "Add a teammate",
+      "body": "How can I invite a new teammate to the dashboard?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T079",
+      "subject": "Where are the reports?",
+      "body": "Where can I find the monthly reports? I used to see them on the home page.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T080",
+      "subject": "Custom fields",
+      "body": "Is it possible to add custom fields to a customer profile?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T081",
+      "subject": "API key",
+      "body": "How do I create an API key for our integration with the customer portal?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T082",
+      "subject": "¿Cómo cambio el idioma?",
+      "body": "Hola, ¿cómo puedo cambiar el idioma de la interfaz a español? Gracias por la ayuda.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T083",
+      "subject": "Set business hours",
+      "body": "Where do I set our business hours so the replies say when we are open?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T084",
+      "subject": "Import from spreadsheet",
+      "body": "Can I import my old data from a spreadsheet instead of typing it in?",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T085",
+      "subject": "Comment ajouter un utilisateur",
+      "body": "Bonjour, comment est-ce que je peux ajouter un utilisateur à mon équipe ? Merci pour votre aide.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "fr"
+      }
+    },
+    {
+      "id": "T086",
+      "subject": "Keyboard shortcuts",
+      "body": "Are there keyboard shortcuts in the customer portal? I'd like to work faster.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T087",
+      "subject": "Export contacts",
+      "body": "Hello team, how do I export all my contacts to a spreadsheet? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T088",
+      "subject": "Add a teammate",
+      "body": "Hello team, how can I invite a new teammate to the reports module? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T089",
+      "subject": "Where are the reports?",
+      "body": "Hello team, where can I find the monthly reports? I used to see them on the home page. Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T090",
+      "subject": "Custom fields",
+      "body": "Hello team, is it possible to add custom fields to a customer profile? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T091",
+      "subject": "API key",
+      "body": "Hello team, how do I create an API key for our integration with the dashboard? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T092",
+      "subject": "¿Cómo cambio el idioma?",
+      "body": "Hola, ¿cómo puedo cambiar el idioma de la interfaz a español? Gracias por la ayuda. Saludos.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T093",
+      "subject": "Set business hours",
+      "body": "Hello team, where do I set our business hours so the replies say when we are open? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T094",
+      "subject": "Import from spreadsheet",
+      "body": "Hello team, can I import my old data from a spreadsheet instead of typing it in? Thanks.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T095",
+      "subject": "Comment ajouter un utilisateur",
+      "body": "Bonjour, comment est-ce que je peux ajouter un utilisateur à mon équipe ? Merci pour votre aide. Cordialement.",
+      "label": {
+        "category": "how_to",
+        "priority": "low",
+        "language": "fr"
+      }
+    },
+    {
+      "id": "T096",
+      "subject": "Dark mode please",
+      "body": "It would be great to have a dark mode in the dashboard.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T097",
+      "subject": "Export to PDF",
+      "body": "Please add an option to export reports as PDF, not only CSV.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T098",
+      "subject": "Slack integration",
+      "body": "Suggestion: an integration with Slack so we get notified there.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T099",
+      "subject": "Bulk edit",
+      "body": "We wish we could edit many records at once. Is that on the roadmap?",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T100",
+      "subject": "More roles",
+      "body": "Could you add a read-only role? We want our auditors to see things without changing them.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T101",
+      "subject": "Sugerencia: app móvil",
+      "body": "Hola, sería genial tener una app móvil para revisar todo desde el teléfono. Es una sugerencia.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T102",
+      "subject": "Scheduled reports",
+      "body": "Feature idea: send the weekly report by email automatically every Monday.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T103",
+      "subject": "Calendar sync",
+      "body": "Would be great if the reports module could sync with Google Calendar.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T104",
+      "subject": "Mehr Sprachen",
+      "body": "Hallo, ich wünsche mir, dass die Oberfläche auch auf Deutsch verfügbar ist. Das ist eine Anregung für die Zukunft.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T105",
+      "subject": "Custom domains",
+      "body": "Please add support for our own domain on the customer portal.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T106",
+      "subject": "Dark mode please",
+      "body": "Hello team, it would be great to have a dark mode in the reports module. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T107",
+      "subject": "Export to PDF",
+      "body": "Hello team, please add an option to export reports as PDF, not only CSV. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T108",
+      "subject": "Slack integration",
+      "body": "Hello team, suggestion: an integration with Slack so we get notified there. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T109",
+      "subject": "Bulk edit",
+      "body": "Hello team, we wish we could edit many records at once. Is that on the roadmap? Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T110",
+      "subject": "More roles",
+      "body": "Hello team, could you add a read-only role? We want our auditors to see things without changing them. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T111",
+      "subject": "Sugerencia: app móvil",
+      "body": "Hola, sería genial tener una app móvil para revisar todo desde el teléfono. Es una sugerencia. Saludos.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T112",
+      "subject": "Scheduled reports",
+      "body": "Hello team, feature idea: send the weekly report by email automatically every Monday. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T113",
+      "subject": "Calendar sync",
+      "body": "Hello team, would be great if the inbox could sync with Google Calendar. Thanks.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T114",
+      "subject": "Mehr Sprachen",
+      "body": "Hallo, ich wünsche mir, dass die Oberfläche auch auf Deutsch verfügbar ist. Das ist eine Anregung für die Zukunft. Danke.",
+      "label": {
+        "category": "feature_request",
+        "priority": "low",
+        "language": "de"
+      }
+    },
+    {
+      "id": "T115",
+      "subject": "Suspicious login",
+      "body": "I got an alert about a login from a country I've never been to. Was my account hacked?",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T116",
+      "subject": "Phishing email with your logo",
+      "body": "We received a phishing email pretending to be you, asking for our password.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T117",
+      "subject": "Unknown admin user",
+      "body": "There's an admin user in our the customer portal account that none of us created.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T118",
+      "subject": "API key leaked",
+      "body": "A developer pushed our API key to a public repository by mistake. What should we do?",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T119",
+      "subject": "Data breach question",
+      "body": "Our customer asked if you had a data breach this year. Is there a statement?",
+      "label": {
+        "category": "security",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T120",
+      "subject": "Cuenta comprometida",
+      "body": "Hola, creo que mi cuenta está comprometida, hay cambios que no hice yo y mensajes enviados por otra persona.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T121",
+      "subject": "Strange API traffic",
+      "body": "We see API calls with our key from IP addresses we don't own.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T122",
+      "subject": "Report a vulnerability",
+      "body": "I think I found a security issue in the customer portal. Where can I report it privately?",
+      "label": {
+        "category": "security",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T123",
+      "subject": "Conta invadida",
+      "body": "Olá, minha conta foi invadida e alguém mudou o meu e-mail de contato. Por favor, preciso de ajuda com urgência.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "pt"
+      }
+    },
+    {
+      "id": "T124",
+      "subject": "Password in logs?",
+      "body": "Your error page showed my password in the URL. Is that stored anywhere?",
+      "label": {
+        "category": "security",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T125",
+      "subject": "Suspicious login",
+      "body": "Hello team, i got an alert about a login from a country I've never been to. Was my account hacked? Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T126",
+      "subject": "Phishing email with your logo",
+      "body": "Hello team, we received a phishing email pretending to be you, asking for our password. Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T127",
+      "subject": "Unknown admin user",
+      "body": "Hello team, there's an admin user in our the dashboard account that none of us created. Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T128",
+      "subject": "API key leaked",
+      "body": "Hello team, a developer pushed our API key to a public repository by mistake. What should we do? Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T129",
+      "subject": "Data breach question",
+      "body": "Hello team, our customer asked if you had a data breach this year. Is there a statement? Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T130",
+      "subject": "Cuenta comprometida",
+      "body": "Hola, creo que mi cuenta está comprometida, hay cambios que no hice yo y mensajes enviados por otra persona. Saludos.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T131",
+      "subject": "Strange API traffic",
+      "body": "Hello team, we see API calls with our key from IP addresses we don't own. Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "urgent",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T132",
+      "subject": "Report a vulnerability",
+      "body": "Hello team, i think I found a security issue in the dashboard. Where can I report it privately? Thanks.",
+      "label": {
+        "category": "security",
+        "priority": "high",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T133",
+      "subject": "Cancel subscription",
+      "body": "Please cancel my subscription at the end of this billing period.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T134",
+      "subject": "Close our account",
+      "body": "We are moving to another tool. Please close our account and delete our data.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T135",
+      "subject": "Downgrade to free",
+      "body": "I'd like to downgrade to the free plan of the inbox.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T136",
+      "subject": "Stop renewal",
+      "body": "How do I stop the automatic renewal? We don't need it next year.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T137",
+      "subject": "Remove seats",
+      "body": "We'd like to go from 20 seats to 5 starting next month.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T138",
+      "subject": "Cancelar mi plan",
+      "body": "Hola, quiero cancelar mi plan y que no me cobren más. Gracias.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T139",
+      "subject": "End the contract",
+      "body": "Our contract ends in March and we won't renew. Please confirm.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T140",
+      "subject": "Unsubscribe me",
+      "body": "Unsubscribe me from the inbox, I don't use it anymore.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T141",
+      "subject": "Résilier mon abonnement",
+      "body": "Bonjour, je veux résilier mon abonnement à la fin du mois. Merci de me confirmer la date.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "fr"
+      }
+    },
+    {
+      "id": "T142",
+      "subject": "Pause instead of cancel",
+      "body": "Can we pause our account for three months instead of cancelling?",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T143",
+      "subject": "Cancel subscription",
+      "body": "Hello team, please cancel my subscription at the end of this billing period. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T144",
+      "subject": "Close our account",
+      "body": "Hello team, we are moving to another tool. Please close our account and delete our data. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T145",
+      "subject": "Downgrade to free",
+      "body": "Hello team, i'd like to downgrade to the free plan of the mobile app. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T146",
+      "subject": "Stop renewal",
+      "body": "Hello team, how do I stop the automatic renewal? We don't need it next year. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T147",
+      "subject": "Remove seats",
+      "body": "Hello team, we'd like to go from 20 seats to 5 starting next month. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T148",
+      "subject": "Cancelar mi plan",
+      "body": "Hola, quiero cancelar mi plan y que no me cobren más. Gracias. Saludos.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "es"
+      }
+    },
+    {
+      "id": "T149",
+      "subject": "End the contract",
+      "body": "Hello team, our contract ends in March and we won't renew. Please confirm. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    },
+    {
+      "id": "T150",
+      "subject": "Unsubscribe me",
+      "body": "Hello team, unsubscribe me from the mobile app, I don't use it anymore. Thanks.",
+      "label": {
+        "category": "cancellation",
+        "priority": "normal",
+        "language": "en"
+      }
+    }
+  ]
+}

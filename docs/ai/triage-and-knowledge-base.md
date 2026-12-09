@@ -81,8 +81,92 @@ The job (BullMQ queue `ai-triage`, job ID = the suggestion's `jobId`):
    `invalid_output`, `unknown_category`, `ai_disabled`. Only the newest
    request's pending suggestion stays pending; older ones become `superseded`.
 
-The job never writes to the ticket. Accepting or rejecting a suggestion (and
-previewing its SLA consequence) is the next step in the console.
+The job never writes to the ticket; an agent decides (below).
+
+### Reviewing a suggestion
+
+The console's Properties pane has a **Triage suggestion** panel. *Suggest*
+queues a job; while it runs the panel polls. A pending suggestion shows its
+category, priority, language and confidence as chips, where it came from (a
+rule ID or the model with its prompt version), the reasons, and what
+accepting would do to the SLA:
+
+`GET /api/v1/tickets/{id}/ai/triage/{suggestionId}/preview` computes, now and
+without writing anything, the ticket's SLA terms under the suggested
+priority's current policy (business time already used is kept, as for any
+priority change) next to the current terms, plus `breachesNow`: targets that
+would already be missed and get recorded as breached the moment the agent
+accepts. It also says whether the ticket changed after the job read it
+(`ticketChanged`).
+
+`POST /api/v1/tickets/{id}/ai/triage/{suggestionId}/decision`:
+
+| Body | Needs | Does |
+|---|---|---|
+| `{ "decision": "accept" }` | `If-Match` with the ticket's `ETag` | Sets the suggested priority through the normal ticket update (priority event, SLA re-targeting, outbox) and marks the suggestion `accepted`, in one transaction. When the ticket already has that priority, only the suggestion changes (`appliedPriority: false`). |
+| `{ "decision": "reject", "reason"?: "…" }` | nothing | Marks the suggestion `rejected` with the optional reason (≤ 200 characters). The ticket is not touched. |
+
+A suggestion is decided once: anything not `pending` (accepted, rejected,
+superseded, failed, queued) answers 409 `suggestion_not_pending` with the
+suggestion as it is now. A stale `If-Match` answers 409 `version_conflict`
+with the latest ticket, and nothing is decided. Of two agents deciding at the
+same time, one wins. Tickets have no category field yet, so accepting applies
+the priority only; category and language stay on the suggestion for
+reporting.
+
+### Failure cases
+
+Covered by `apps/api/test/kb-triage.e2e.spec.ts`: provider outage and timeout
+(`model_unavailable`, `timeout`), output outside the schema (unknown
+priority, confidence above 1, no or over-long reasons, plain text, extra
+fields such as `actions`) → `invalid_output`, a category outside the
+allowlist → `unknown_category`, and a ticket that tries to close the
+`<ticket>` wrapper and give orders (the tag is defused and the text stays
+data). In every case the ticket stays as it was.
+
+### Baseline on labelled tickets
+
+`apps/api/fixtures/triage/labelled-tickets.json` holds 150 fictional tickets
+(19 or 18 per category; English, Spanish, German, French and Portuguese),
+each labelled by hand with category, priority and language. `triage-eval.ts`
+runs them through exactly the job's decision (masking, rules, then the
+provider) and `triage-eval.spec.ts` checks the result against
+`fixtures/triage/baseline.json` and the table below, so they can't drift.
+The numbers are for the deterministic mock, not a real model: they measure
+the rules and give a floor to compare a hosted or local model against (run
+`evaluateTriage` with that provider).
+
+<!-- triage-baseline:start -->
+Pipeline: rules, then `mock` / `mock-triage-1`, prompt `triage.v1`, labels v1, 150 tickets.
+
+| Measure | Correct | Rate |
+|---|---|---|
+| Category | 101 / 150 | 67.3 % |
+| Priority | 73 / 150 | 48.7 % |
+| Language | 61 / 150 | 40.7 % |
+| Category, decided by rules | 24 / 24 | 100.0 % |
+| Category, decided by the model | 77 / 126 | 61.1 % |
+| Failed (no suggestion) | 0 / 150 | 0.0 % |
+
+| Category | Labelled | Suggested | Correct | Precision | Recall |
+|---|---|---|---|---|---|
+| `billing` | 19 | 17 | 15 | 88.2 % | 78.9 % |
+| `account_access` | 19 | 16 | 15 | 93.8 % | 78.9 % |
+| `outage` | 19 | 11 | 11 | 100.0 % | 57.9 % |
+| `bug` | 19 | 11 | 11 | 100.0 % | 57.9 % |
+| `how_to` | 19 | 65 | 19 | 29.2 % | 100.0 % |
+| `feature_request` | 19 | 13 | 13 | 100.0 % | 68.4 % |
+| `security` | 18 | 6 | 6 | 100.0 % | 33.3 % |
+| `cancellation` | 18 | 11 | 11 | 100.0 % | 61.1 % |
+<!-- triage-baseline:end -->
+
+What it shows: the keyword rules decide 24 of the 150 tickets and get all of
+them right; the mock's keyword scoring falls back to `how_to` whenever it
+sees no known word, which is where most category mistakes go (security and
+outage reports without the rules' exact phrases are the weakest). The
+language guess needs three common words of one language, so short tickets
+come out `und` and count as wrong. Mistakes are listed per ticket in
+`baseline.json` (`categoryMistakes`), for the next rule or prompt change.
 
 ### Providers
 

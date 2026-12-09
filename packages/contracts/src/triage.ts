@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ObjectIdSchema } from "./common";
-import { TicketPrioritySchema, type TicketPriority } from "./tickets";
+import { SlaTargetNameSchema, TicketDetailSchema, TicketPrioritySchema, TicketSlaSchema, type TicketPriority } from "./tickets";
 
 /**
  * Triage categories a suggestion may name. Model output naming anything else
@@ -157,6 +157,20 @@ export const TRIAGE_FAILURE_CODES = ["model_unavailable", "timeout", "invalid_ou
 export const TriageFailureCodeSchema = z.enum(TRIAGE_FAILURE_CODES);
 export type TriageFailureCode = z.infer<typeof TriageFailureCodeSchema>;
 
+export const TRIAGE_DECISION_REASON_MAX = 200;
+
+/** Who decided a suggestion and how; null while it is queued, pending, superseded or failed. */
+export const TriageDecisionRecordSchema = z.object({
+  decision: z.enum(["accept", "reject"]),
+  decidedBy: ObjectIdSchema,
+  decidedAt: z.iso.datetime(),
+  /** Optional note on a rejection; always null on an acceptance. */
+  reason: z.string().nullable(),
+  /** True when accepting changed the ticket's priority; false when it already had that priority. */
+  appliedPriority: z.boolean(),
+});
+export type TriageDecisionRecord = z.infer<typeof TriageDecisionRecordSchema>;
+
 export const AiProviderNameSchema = z.enum(["mock", "hosted", "local"]);
 export type AiProviderName = z.infer<typeof AiProviderNameSchema>;
 
@@ -188,6 +202,9 @@ export const TriageSuggestionSchema = z.object({
       latencyMs: z.number().int().min(0),
     })
     .nullable(),
+  /** Ticket version the job read; null while queued. */
+  ticketVersion: z.number().int().positive().nullable(),
+  decision: TriageDecisionRecordSchema.nullable(),
   requestedAt: z.iso.datetime(),
   completedAt: z.iso.datetime().nullable(),
 });
@@ -200,3 +217,44 @@ export type TriageRequestResult = z.infer<typeof TriageRequestResultSchema>;
 /** Response of `GET /api/v1/tickets/{id}/ai/triage`, newest first (at most 20). */
 export const TriageSuggestionListResponseSchema = z.object({ suggestions: z.array(TriageSuggestionSchema) });
 export type TriageSuggestionListResponse = z.infer<typeof TriageSuggestionListResponseSchema>;
+
+/**
+ * Body of `POST /api/v1/tickets/{id}/ai/triage/{suggestionId}/decision`.
+ * Accepting needs the ticket's `If-Match` and applies the suggested priority;
+ * rejecting changes nothing on the ticket.
+ */
+export const TriageDecisionSchema = z.discriminatedUnion("decision", [
+  z.strictObject({ decision: z.literal("accept") }),
+  z.strictObject({
+    decision: z.literal("reject"),
+    reason: z.string().trim().max(TRIAGE_DECISION_REASON_MAX).optional(),
+  }),
+]);
+export type TriageDecision = z.infer<typeof TriageDecisionSchema>;
+
+/** Response of a decision: the decided suggestion and the ticket as it is now. */
+export const TriageDecisionResultSchema = z.object({ suggestion: TriageSuggestionSchema, ticket: TicketDetailSchema });
+export type TriageDecisionResult = z.infer<typeof TriageDecisionResultSchema>;
+
+/**
+ * Response of `GET /api/v1/tickets/{id}/ai/triage/{suggestionId}/preview`:
+ * what accepting would do, computed now and written nowhere.
+ */
+export const TriagePreviewSchema = z.object({
+  suggestion: TriageSuggestionSchema,
+  ticket: z.object({ id: ObjectIdSchema, version: z.number().int().positive(), priority: TicketPrioritySchema }),
+  /** True when the ticket changed after the job read it. */
+  ticketChanged: z.boolean(),
+  /** True when accepting would change the priority. */
+  priorityChange: z.boolean(),
+  sla: z
+    .object({
+      current: TicketSlaSchema,
+      /** The terms after accepting: the suggested priority's current policy, business time used so far kept. */
+      suggested: TicketSlaSchema,
+      /** Targets that would already be missed under the new terms; accepting records them as breached at once. */
+      breachesNow: z.array(SlaTargetNameSchema),
+    })
+    .nullable(),
+});
+export type TriagePreview = z.infer<typeof TriagePreviewSchema>;
