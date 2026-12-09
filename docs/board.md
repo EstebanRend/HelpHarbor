@@ -9,7 +9,7 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 | 03 | Tickets, messages & inbound ingestion | Signed, idempotent webhook creates threaded tickets exactly once | done |
 | 04 | Replies, audit trail & SLA engine start | Replies and notes with `If-Match`; status machine; pure SLA engine with golden fixtures | done |
 | 05 | SLA policies, macros & breach checks | Calendar editor, policy snapshots, breach events emitted exactly once | done |
-| 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | todo |
+| 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | done |
 | 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | todo |
 | 08 | Jobs, observability & staging | Retries and dead-letter queue, structured logs, staging environment | todo |
 | 09 | Cited reply drafts | Hybrid retrieval with tenant filter, citation validator, draft panel | todo |
@@ -65,6 +65,15 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Tests for DST weeks, holiday edges and policy/calendar edits that must not rewrite existing tickets
 - [x] SLA formulas, assumptions and worked examples documented
 - [x] BullMQ breach-check job; each breach recorded exactly once (unique index + transaction), covered with overlapping runs
+
+## Week 06 checklist
+
+- [x] Socket.IO gateway on the API server: session-cookie handshake, Origin check, workspace and ticket rooms
+- [x] Redis-backed presence with TTL heartbeats and the Socket.IO Redis adapter for several API instances
+- [x] Outbox relay with leased claims: committed changes reach the workspace room at least once with a stable `eventId`
+- [x] Live queue updates and the "replying" collision banner; stale-draft notice in the composer
+- [x] Tests for room authorization, reconnect refetch and duplicate event suppression
+- [x] Delivery guarantees documented; 500 concurrent sockets benchmarked with hardware and results recorded
 
 ## Risks
 
