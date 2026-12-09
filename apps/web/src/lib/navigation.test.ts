@@ -12,12 +12,12 @@ describe("navigationFor", () => {
     expect(labels("lead")).toEqual(["Queue", "Knowledge base", "Reports"]);
   });
 
-  it("shows agents only the queue", () => {
-    expect(labels("agent")).toEqual(["Queue"]);
+  it("shows agents the queue and the published knowledge base", () => {
+    expect(labels("agent")).toEqual(["Queue", "Knowledge base"]);
   });
 
   it("links only to pages that exist", () => {
     const linked = navigationFor("admin").filter((item) => item.available).map((item) => item.href);
-    expect(linked).toEqual(["/console", "/settings/sla", "/settings/members"]);
+    expect(linked).toEqual(["/console", "/kb", "/settings/sla", "/settings/members"]);
   });
 });

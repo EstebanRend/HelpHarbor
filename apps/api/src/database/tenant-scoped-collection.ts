@@ -94,6 +94,12 @@ export class TenantScopedCollection<T extends TenantOwned & Document> {
     return this.collection.updateOne(filter, update, options);
   }
 
+  updateMany(filter: Filter<T>, update: UpdateFilter<T>, options?: UpdateOptions): Promise<UpdateResult<T>> {
+    this.assertScoped(filter, "updateMany");
+    this.assertTenantUnchanged(update);
+    return this.collection.updateMany(filter, update, options);
+  }
+
   deleteOne(filter: Filter<T>): Promise<DeleteResult> {
     this.assertScoped(filter, "deleteOne");
     return this.collection.deleteOne(filter);

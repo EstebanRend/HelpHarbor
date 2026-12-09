@@ -28,3 +28,35 @@ export function maskName(name: string): string {
 export function redactEmails(text: string): string {
   return text.replace(EMAIL_PATTERN, (_match, local: string, domain: string) => `${local[0]}***@${domain.toLowerCase()}`);
 }
+
+const PHONE_PATTERN = /(?<![\w+])\+?\d(?:[\s().-]*\d){6,14}(?!\w)/g;
+const CARD_CANDIDATE = /(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g;
+
+function passesLuhn(digits: string): boolean {
+  let sum = 0;
+  for (let i = 0; i < digits.length; i += 1) {
+    let digit = Number(digits[digits.length - 1 - i]);
+    if (i % 2 === 1) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
+}
+
+/**
+ * Replaces email addresses, card-like numbers (13–19 digits passing the Luhn
+ * check, spaces or dashes allowed) and phone-like numbers (7–15 digits) with
+ * `[email]`, `[card]` and `[phone]`. Used on ticket text before it reaches an
+ * AI provider; the provider never needs them to triage.
+ */
+export function maskPii(text: string): string {
+  return text
+    .replace(EMAIL_PATTERN, "[email]")
+    .replace(CARD_CANDIDATE, (match) => {
+      const digits = match.replace(/\D/g, "");
+      return digits.length >= 13 && digits.length <= 19 && passesLuhn(digits) ? "[card]" : match;
+    })
+    .replace(PHONE_PATTERN, "[phone]");
+}

@@ -750,3 +750,138 @@ body {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* Knowledge base */
+.kb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+
+.kb-toolbar input,
+.kb-toolbar select,
+.kb-editor input,
+.kb-editor textarea {
+  font: inherit;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.kb-toolbar button,
+.kb-editor button:not(.link-button),
+.button-link {
+  font: inherit;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.kb-editor button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.kb-editor {
+  max-width: 80rem;
+}
+
+.kb-editor__panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1rem;
+}
+
+.kb-editor textarea {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+.kb-editor__preview {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.kb-editor__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.kb-editor__return {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  max-width: 40rem;
+}
+
+.kb-status {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.kb-status--draft { color: #5b6676; }
+.kb-status--in_review { color: #9a4d00; }
+.kb-status--published { color: #1d6b3a; }
+.kb-status--superseded { color: #5b6676; border-style: dashed; }
+
+.kb-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: 1.5rem;
+}
+
+@media (max-width: 60rem) {
+  .kb-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kb-history ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.kb-history li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown pre {
+  background: var(--bg);
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+}
+
+.markdown blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+}

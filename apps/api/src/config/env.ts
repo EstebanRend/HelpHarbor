@@ -57,12 +57,40 @@ const EnvSchema = z.object({
    * NODE_ENV=test (tests run it by hand).
    */
   REALTIME_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).optional(),
+  /**
+   * Where AI triage goes when no keyword rule decides: `mock` (deterministic,
+   * no network, the default), `hosted` (an OpenAI-compatible API that needs
+   * AI_API_KEY), `local` (an OpenAI-compatible server such as a local model
+   * runner) or `off` (only rules; other tickets get `ai_disabled`).
+   */
+  AI_PROVIDER: z.enum(["mock", "hosted", "local", "off"]).default("mock"),
+  /** Base URL of the OpenAI-compatible API, up to and including `/v1`. Required for hosted and local. */
+  AI_BASE_URL: z.url().optional().or(z.literal("").transform(() => undefined)),
+  AI_API_KEY: z.string().min(1).optional().or(z.literal("").transform(() => undefined)),
+  /** Model name sent to the provider. Required for hosted and local. */
+  AI_MODEL: z.string().trim().min(1).max(200).optional().or(z.literal("").transform(() => undefined)),
+  /** A provider call taking longer is abandoned and the suggestion fails with `timeout`. */
+  AI_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(15_000),
+  /**
+   * `bullmq` runs triage jobs from a queue on REDIS_URL; `inline` runs them
+   * inside the request. Defaults to bullmq, and to inline when NODE_ENV=test.
+   */
+  AI_TRIAGE_QUEUE: z.enum(["bullmq", "inline"]).optional(),
+}).superRefine((env, ctx) => {
+  if (env.AI_PROVIDER === "hosted" || env.AI_PROVIDER === "local") {
+    if (!env.AI_BASE_URL) ctx.addIssue({ code: "custom", path: ["AI_BASE_URL"], message: `required when AI_PROVIDER=${env.AI_PROVIDER}` });
+    if (!env.AI_MODEL) ctx.addIssue({ code: "custom", path: ["AI_MODEL"], message: `required when AI_PROVIDER=${env.AI_PROVIDER}` });
+  }
+  if (env.AI_PROVIDER === "hosted" && !env.AI_API_KEY) {
+    ctx.addIssue({ code: "custom", path: ["AI_API_KEY"], message: "required when AI_PROVIDER=hosted" });
+  }
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE"> & {
+    AI_TRIAGE_QUEUE: "bullmq" | "inline";
     COOKIE_SECURE: boolean;
     SLA_BREACH_CHECK_SECONDS: number;
     REALTIME_REDIS: boolean;
@@ -90,9 +118,10 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, ...rest } = result.data;
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, ...rest } = result.data;
   return Object.freeze({
     ...rest,
+    AI_TRIAGE_QUEUE: AI_TRIAGE_QUEUE ?? (rest.NODE_ENV === "test" ? "inline" : "bullmq"),
     REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
     REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",
     SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
