@@ -23,6 +23,6 @@ import { SessionsRepository } from "./sessions.repository";
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [PasswordService],
+  exports: [PasswordService, SessionsRepository],
 })
 export class AuthModule {}

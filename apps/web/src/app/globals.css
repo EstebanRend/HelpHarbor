@@ -70,6 +70,38 @@ body {
   color: #a3261d;
 }
 
+.live-status {
+  font-size: 0.875rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  color: var(--muted);
+}
+
+.live-status--live {
+  color: #1d6b3a;
+}
+
+.live-status--offline {
+  color: #8a4b00;
+}
+
+.presence {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.presence p {
+  margin: 0.25rem 0;
+}
+
+.presence__replying {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid #b26a00;
+  background: #fff4e0;
+  color: #5a3500;
+  font-weight: 600;
+}
+
 .console__panes {
   flex: 1;
   display: grid;

@@ -26,6 +26,16 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid, SLA_BREACH_CHECK_SECONDS: "-1" })).toThrow(ConfigValidationError);
   });
 
+  it("keeps realtime presence in Redis except under test, with a bounded TTL", () => {
+    expect(loadConfig(valid).REALTIME_REDIS).toBe(true);
+    expect(loadConfig(valid).REALTIME_PRESENCE_TTL_SECONDS).toBe(30);
+    expect(loadConfig({ ...valid, NODE_ENV: "test" }).REALTIME_REDIS).toBe(false);
+    expect(loadConfig({ ...valid, NODE_ENV: "test", REALTIME_REDIS: "true" }).REALTIME_REDIS).toBe(true);
+    expect(loadConfig({ ...valid, REALTIME_REDIS: "false" }).REALTIME_REDIS).toBe(false);
+    expect(() => loadConfig({ ...valid, REALTIME_REDIS: "yes" })).toThrow(ConfigValidationError);
+    expect(() => loadConfig({ ...valid, REALTIME_PRESENCE_TTL_SECONDS: "5" })).toThrow(ConfigValidationError);
+  });
+
   it("coerces the port from a string", () => {
     expect(loadConfig({ ...valid, API_PORT: "4100" }).API_PORT).toBe(4100);
   });

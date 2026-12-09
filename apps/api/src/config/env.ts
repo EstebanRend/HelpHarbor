@@ -40,12 +40,34 @@ const EnvSchema = z.object({
    * 0 turns the job off. Defaults to 60, and to 0 when NODE_ENV=test.
    */
   SLA_BREACH_CHECK_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
+  /**
+   * Realtime presence entries expire this many seconds after a socket's last
+   * heartbeat; clients are told to send one every third of it.
+   */
+  REALTIME_PRESENCE_TTL_SECONDS: z.coerce.number().int().min(15).max(300).default(30),
+  /**
+   * Keeps presence in Redis and shares Socket.IO rooms between API instances
+   * through the Redis adapter. Defaults to true, and to false when NODE_ENV=test
+   * (presence then lives in memory of the one instance).
+   */
+  REALTIME_REDIS: z.enum(["true", "false"]).optional(),
+  /**
+   * Milliseconds between outbox relay polls, which publish committed domain
+   * events to sockets; 0 turns the relay off. Defaults to 500, and to 0 when
+   * NODE_ENV=test (tests run it by hand).
+   */
+  REALTIME_RELAY_INTERVAL_MS: z.coerce.number().int().min(0).max(60_000).optional(),
 });
 
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS"> & { COOKIE_SECURE: boolean; SLA_BREACH_CHECK_SECONDS: number }
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS"> & {
+    COOKIE_SECURE: boolean;
+    SLA_BREACH_CHECK_SECONDS: number;
+    REALTIME_REDIS: boolean;
+    REALTIME_RELAY_INTERVAL_MS: number;
+  }
 >;
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
@@ -68,9 +90,11 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, ...rest } = result.data;
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, ...rest } = result.data;
   return Object.freeze({
     ...rest,
+    REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
+    REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",
     SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
     COOKIE_SECURE: COOKIE_SECURE === undefined ? rest.NODE_ENV === "production" : COOKIE_SECURE === "true",
   });

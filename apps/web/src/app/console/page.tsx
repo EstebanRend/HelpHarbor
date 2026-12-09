@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { Conversation } from "@/components/conversation";
+import { LiveConsole, LiveStatus, PresenceBanner } from "@/components/live-console";
 import { ReplyComposer } from "@/components/reply-composer";
 import { SlaSummary } from "@/components/sla-badge";
 import { TicketPropertiesForm } from "@/components/ticket-properties-form";
@@ -66,11 +67,13 @@ export default async function ConsolePage({ searchParams }: Props) {
     macros?.state === "ok" ? macros.data.macros.map((m) => ({ id: m.id, name: m.name, kind: m.kind })) : [];
 
   return (
+    <LiveConsole workspaceId={active.tenant.id} selfUserId={session.user.id} ticketId={detail?.id ?? null}>
     <div className="console">
       <AppHeader session={session} currentPath="/console">
         <span className={`api-status api-status--${api.state}`} role="status">
           {api.state === "up" ? `API ${api.health.version} online` : api.reason}
         </span>
+        <LiveStatus />
       </AppHeader>
 
       <main id="main" className="console__panes">
@@ -81,8 +84,11 @@ export default async function ConsolePage({ searchParams }: Props) {
           messages={messages}
           timeZone={timeZone}
           composer={
-            detail && canReply ? (
-              // Keyed by ticket only: a reload after sending or a conflict keeps the draft.
+            detail ? (
+              <>
+              <PresenceBanner />
+              {canReply ? (
+              // Keyed by ticket only: a reload after sending, a conflict or a live update keeps the draft.
               <ReplyComposer
                 key={detail.id}
                 ticketId={detail.id}
@@ -93,6 +99,8 @@ export default async function ConsolePage({ searchParams }: Props) {
                 csrfToken={session.csrfToken}
                 macros={macroOptions}
               />
+              ) : null}
+              </>
             ) : null
           }
         />
@@ -147,5 +155,6 @@ export default async function ConsolePage({ searchParams }: Props) {
         </aside>
       </main>
     </div>
+    </LiveConsole>
   );
 }

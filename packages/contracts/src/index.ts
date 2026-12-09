@@ -5,6 +5,7 @@ export * from "./health";
 export * from "./macros";
 export * from "./masking";
 export * from "./permissions";
+export * from "./realtime";
 export * from "./sla";
 export * from "./ticket-commands";
 export * from "./tickets";

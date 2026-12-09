@@ -49,7 +49,7 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `API_PORT` | API | `4000` | HTTP port of the NestJS API |
 | `WEB_ORIGIN` | API | `http://localhost:3000` | Only origin allowed by CORS |
 | `MONGODB_URI` | API, `verify:mongo` | `mongodb://localhost:27017/helpharbor?directConnection=true` | `directConnection=true` is needed for the single-node replica set |
-| `REDIS_URL` | API | `redis://localhost:6379` | Queues, presence and rate limits (later weeks) |
+| `REDIS_URL` | API | `redis://localhost:6379` | BullMQ jobs, realtime presence and the Socket.IO Redis adapter |
 | `SESSION_IDLE_MINUTES` | API | `480` | A session ends after this long without a request |
 | `SESSION_ABSOLUTE_HOURS` | API | `168` | A session ends this long after sign-in, however active |
 | `COOKIE_SECURE` | API | `false` | `Secure` flag on the session cookie; defaults to `true` when `NODE_ENV=production` |
@@ -58,6 +58,9 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `INBOUND_SIGNATURE_TOLERANCE_SECONDS` | API | `300` | Signed webhook requests further than this from the server clock are refused |
 | `TICKET_REOPEN_WINDOW_DAYS` | API | `7` | Days after a ticket is solved during which staff may reopen it (0–90) |
 | `SLA_BREACH_CHECK_SECONDS` | API | `60` (`0` under `NODE_ENV=test`) | Seconds between SLA breach checks, run as a BullMQ job scheduler on `REDIS_URL`; `0` turns the job off (0–3600) |
+| `REALTIME_PRESENCE_TTL_SECONDS` | API | `30` | Seconds a presence entry lives after the socket's last heartbeat (15–300); clients send a heartbeat every third of it |
+| `REALTIME_REDIS` | API | `true` (`false` under `NODE_ENV=test`) | Presence in Redis and the Socket.IO Redis adapter, so several API instances share rooms; `false` keeps both in the memory of one instance |
+| `REALTIME_RELAY_INTERVAL_MS` | API | `500` (`0` under `NODE_ENV=test`) | Milliseconds between outbox relay polls that publish committed ticket changes to connected consoles (0–60000); `0` turns live updates off |
 | `SEED_DEMO_PASSWORD` | `pnpm seed` | empty | Password for every demo account, at least 12 characters; the seed refuses to run without one |
 | `API_BASE_URL` | web (server side and build) | `http://localhost:4000` | Where the Next.js server reaches the API, and where `/api/*` is proxied. Rewrites are fixed at build time, so set it before `pnpm build` |
 | `APP_VERSION` | API | not set (`0.0.0`) | Reported by the health endpoint |
@@ -121,7 +124,7 @@ Playwright starts the API (`apps/api/dist`) on port 4000 and `next start` on por
 
 `.github/workflows/ci.yml` runs on every push to `main` and on pull requests:
 
-- **checks**: `pnpm install --frozen-lockfile`, then lint, typecheck, tests and build, with the pnpm store cached between runs. The API tests start a throwaway `mongod` through `mongodb-memory-server` (downloaded once and cached), so auth and tenancy run against a real MongoDB without Docker
+- **checks**: `pnpm install --frozen-lockfile`, then lint, typecheck, tests and build, with the pnpm store cached between runs. The API tests start a throwaway `mongod` through `mongodb-memory-server` (downloaded once and cached), so auth and tenancy run against a real MongoDB without Docker. A Redis service container backs the tests that need Redis (SLA breach job, realtime presence and two API instances sharing rooms through the Redis adapter); locally they are skipped unless `HELPHARBOR_TEST_REDIS_URL` points at a Redis database they may flush, e.g. `redis://localhost:6379/15`
 - **e2e**: starts MongoDB with `./scripts/dev.sh infra`, builds, seeds with a throwaway password and runs the Playwright suite (sign-in, forbidden access, queue and conversation, inbound mail through the UI); the report and traces are uploaded when it fails
 - **infrastructure**: starts the Compose stack on a clean runner with `./scripts/dev.sh infra` and verifies a MongoDB transaction
 
