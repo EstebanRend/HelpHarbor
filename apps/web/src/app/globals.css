@@ -1012,3 +1012,91 @@ body {
   padding: 0.35rem 0.5rem;
   min-width: 0;
 }
+
+/* Cited AI reply draft, inside the composer */
+.draft-panel {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  display: grid;
+  gap: 0.5rem;
+}
+
+.draft-panel__header,
+.draft-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.draft-panel__actions {
+  justify-content: flex-start;
+}
+
+.draft-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.draft-panel button {
+  font: inherit;
+  padding: 0.4rem 0.7rem;
+  border: none;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.draft-panel button.button-secondary {
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+
+.draft-panel button:disabled {
+  opacity: 0.7;
+}
+
+.draft__label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.draft__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.draft-panel .draft__marker {
+  padding: 0 0.15rem;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.8em;
+  vertical-align: super;
+  text-decoration: underline;
+}
+
+.draft__sources {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.draft__excerpt {
+  margin: 0.4rem 0;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

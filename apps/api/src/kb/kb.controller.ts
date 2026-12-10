@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpStatus, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, HttpStatus, Logger, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import {
   KbArticleInputSchema,
   KbArticleListQuerySchema,
@@ -20,6 +20,7 @@ import { ZodBodyPipe } from "../http/zod-body.pipe";
 import { ZodQueryPipe } from "../http/zod-query.pipe";
 import { parseIfMatch } from "../tickets/presenters";
 import { requireVersion } from "../tickets/ticket-commands.service";
+import { KbEmbedder } from "./kb-embedder";
 import { KbService, type KbWriteResult } from "./kb.service";
 
 /** Malformed ids answer like ids of other workspaces: 404. */
@@ -45,7 +46,12 @@ function reply(res: Response, result: KbWriteResult): KbArticleDetail {
 @Controller({ path: "kb/articles", version: "1" })
 @RequirePermission("tickets:read")
 export class KbController {
-  constructor(private readonly kb: KbService) {}
+  private readonly logger = new Logger("KbController");
+
+  constructor(
+    private readonly kb: KbService,
+    private readonly embedder: KbEmbedder,
+  ) {}
 
   @Get()
   list(
@@ -145,6 +151,15 @@ export class KbController {
   ): Promise<KbArticleDetail> {
     const articleId = parseId(id);
     res.status(HttpStatus.OK);
-    return reply(res, await this.kb.publish(auth, articleId, expectedVersion(req, id)));
+    const result = await this.kb.publish(auth, articleId, expectedVersion(req, id));
+    if (result.changed) {
+      // Embed the new chunks now so drafts can use them at once; a failure only delays that until the next sweep.
+      try {
+        await this.embedder.embedPending({ tenantId: auth.tenant.id, articleId });
+      } catch (error) {
+        this.logger.warn(`embedding article ${id} after publishing failed: ${error instanceof Error ? error.name : "unknown"}`);
+      }
+    }
+    return reply(res, result);
   }
 }

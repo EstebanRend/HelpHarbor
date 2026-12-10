@@ -15,6 +15,8 @@ import type {
   TicketPriority,
   TicketStatus,
   TriageCategory,
+  DraftFailureCode,
+  ReplyDraftStatus,
   TriageFailureCode,
   TriageSuggestionStatus,
 } from "@helpharbor/contracts";
@@ -38,7 +40,9 @@ export const Collections = {
   slaBreaches: "sla_breaches",
   kbArticles: "kb_articles",
   kbArticleVersions: "kb_article_versions",
+  kbChunks: "kb_chunks",
   triageSuggestions: "triage_suggestions",
+  replyDrafts: "reply_drafts",
   jobRuns: "job_runs",
 } as const;
 
@@ -434,4 +438,65 @@ export interface JobRunDoc {
   updatedAt: Date;
   completedAt: Date | null;
   deadLetteredAt: Date | null;
+}
+
+/**
+ * One chunk of a published knowledge-base version. Chunks of an article are
+ * replaced in the transaction that publishes a new version, so only the
+ * published text is ever retrievable. `embedding` is filled afterwards by the
+ * embedder and is null (or from an older `embeddingModel`) until then.
+ */
+export interface KbChunkDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  articleId: ObjectId;
+  articleVersion: number;
+  status: "published";
+  index: number;
+  title: string;
+  heading: string;
+  text: string;
+  /** Search terms of title, heading and text (`searchTerms`), for text retrieval. */
+  terms: string[];
+  /** SHA-256 of heading and text; an embedding is only stored for the text it was computed from. */
+  textHash: string;
+  embeddingModel: string | null;
+  embedding: number[] | null;
+  embeddedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface DraftCitationDoc {
+  marker: number;
+  articleId: ObjectId;
+  articleVersion: number;
+  chunkId: ObjectId;
+  heading: string;
+  excerpt: string;
+}
+
+/**
+ * A reply draft for one ticket. `no_coverage` drafts have no body and keep
+ * the query terms that found nothing, for the KB gap report.
+ */
+export interface ReplyDraftDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  ticketId: ObjectId;
+  ticketVersion: number;
+  status: ReplyDraftStatus;
+  body: string | null;
+  citations: DraftCitationDoc[];
+  uncitedSentences: string[];
+  unsupportedQuestions: string[];
+  failureCode: DraftFailureCode | null;
+  retrieval: {
+    mode: "local" | "atlas";
+    embeddingModel: string | null;
+    queryTerms: string[];
+    candidates: { chunkId: ObjectId; score: number }[];
+  };
+  model: TriageModelRunDoc | null;
+  requestedBy: ObjectId;
+  createdAt: Date;
 }

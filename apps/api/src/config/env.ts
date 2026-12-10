@@ -69,6 +69,20 @@ const EnvSchema = z.object({
   AI_API_KEY: z.string().min(1).optional().or(z.literal("").transform(() => undefined)),
   /** Model name sent to the provider. Required for hosted and local. */
   AI_MODEL: z.string().trim().min(1).max(200).optional().or(z.literal("").transform(() => undefined)),
+  /**
+   * Embedding model for knowledge-base retrieval on the same OpenAI-compatible
+   * API (`/embeddings`). Without it, hosted and local providers retrieve by
+   * text only; `mock` always uses its deterministic hashing embedder.
+   */
+  AI_EMBEDDING_MODEL: z.string().trim().min(1).max(200).optional().or(z.literal("").transform(() => undefined)),
+  /**
+   * `local` ranks published chunks in the API (text terms + cosine similarity,
+   * fused by reciprocal rank); `atlas` runs `$vectorSearch` and `$search` on
+   * the Atlas Search indexes `db:indexes` creates. Both filter on workspace.
+   */
+  KB_RETRIEVAL: z.enum(["local", "atlas"]).default("local"),
+  /** How often chunks without a current embedding are embedded; 0 turns the sweep off (the default under test). */
+  KB_EMBED_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
   /** A provider call taking longer is abandoned and the suggestion fails with `timeout`. */
   AI_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(15_000),
   /**
@@ -99,7 +113,8 @@ const EnvSchema = z.object({
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT" | "KB_EMBED_INTERVAL_SECONDS"> & {
+    KB_EMBED_INTERVAL_SECONDS: number;
     LOG_FORMAT: "json" | "text";
     AI_TRIAGE_QUEUE: "bullmq" | "inline";
     COOKIE_SECURE: boolean;
@@ -129,7 +144,7 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, ...rest } =
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, KB_EMBED_INTERVAL_SECONDS, ...rest } =
     result.data;
   return Object.freeze({
     ...rest,
@@ -137,6 +152,7 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
     AI_TRIAGE_QUEUE: AI_TRIAGE_QUEUE ?? (rest.NODE_ENV === "test" ? "inline" : "bullmq"),
     REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
     REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",
+    KB_EMBED_INTERVAL_SECONDS: KB_EMBED_INTERVAL_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 30),
     SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
     COOKIE_SECURE: COOKIE_SECURE === undefined ? rest.NODE_ENV === "production" : COOKIE_SECURE === "true",
   });

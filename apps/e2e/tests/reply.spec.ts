@@ -29,7 +29,7 @@ test.describe("replying", () => {
     await page.goto(`/console?view=all&ticket=${ticketId}`);
 
     await page.getByLabel("Macro", { exact: true }).selectOption({ label: "Invoice download steps" });
-    await page.getByRole("button", { name: "Insert" }).click();
+    await page.getByRole("button", { name: "Insert", exact: true }).click();
     const text = page.getByLabel("Reply to the customer");
     await expect(text).toHaveValue(/^Hi Priya,\n\nYou can download every invoice/);
     await expect(text).toHaveValue(/Pedro Lara\nAcme Cloud support$/);
@@ -53,7 +53,7 @@ test.describe("replying", () => {
     await page.goto(`/console?view=all&ticket=${ticketId}`);
 
     await page.getByLabel("Macro", { exact: true }).selectOption({ label: "Escalated to engineering (internal note)" });
-    await page.getByRole("button", { name: "Insert" }).click();
+    await page.getByRole("button", { name: "Insert", exact: true }).click();
     await expect(page.getByRole("radio", { name: "Internal note" })).toBeChecked();
     await expect(page.locator("#composer-text")).toHaveValue(/replying to \{\{agent\.name\}\}\. — Luis$/);
     await expect(page.locator("#composer-status")).toHaveValue("on_hold");

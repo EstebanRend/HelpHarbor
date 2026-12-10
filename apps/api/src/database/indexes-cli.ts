@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { MongoClient } from "mongodb";
 import { describeProblem, inspectIndexes } from "./index-check";
+import { ensureKbSearchIndexes } from "../kb/kb-retriever";
 import { ensureCollections } from "./schema";
 
 /*
@@ -10,6 +11,9 @@ import { ensureCollections } from "./schema";
  *
  * Exit codes: 0 every declared index exists with its declared key and options,
  * 1 something is missing or different, 2 usage or connection error.
+ * With KB_RETRIEVAL=atlas the Atlas Search indexes of kb_chunks are created
+ * (or, with --check, required) too; KB_VECTOR_DIMENSIONS gives the embedding
+ * size (default 256, the mock embedder's).
  * Staging runs the first form as the pre-deploy command, so a release whose
  * indexes cannot be built never starts serving traffic.
  */
@@ -45,7 +49,19 @@ async function main(): Promise<number> {
     console.log(`checked ${report.collections} collections: ${report.matching} indexes match`);
     for (const extra of report.extra) console.log(`  note: ${extra.collection}.${extra.index} is not declared in code`);
     for (const problem of report.problems) console.error(`  problem: ${describeProblem(problem)}`);
-    return report.problems.length === 0 ? 0 : 1;
+    let searchProblems = 0;
+    if (process.env.KB_RETRIEVAL === "atlas") {
+      const dimensions = Number(process.env.KB_VECTOR_DIMENSIONS ?? 256);
+      if (!Number.isInteger(dimensions) || dimensions < 1 || dimensions > 8192) {
+        console.error("KB_VECTOR_DIMENSIONS must be an integer from 1 to 8192");
+        return 2;
+      }
+      const missing = await ensureKbSearchIndexes(db, dimensions, !checkOnly);
+      for (const name of missing) console.error(`  problem: search index kb_chunks.${name} is missing`);
+      searchProblems = missing.length;
+      if (!checkOnly) console.log("requested Atlas Search indexes for kb_chunks (they build in the background)");
+    }
+    return report.problems.length === 0 && searchProblems === 0 ? 0 : 1;
   } finally {
     await client.close();
   }

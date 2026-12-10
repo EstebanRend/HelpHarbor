@@ -188,3 +188,45 @@ come out `und` and count as wrong. Mistakes are listed per ticket in
 Adapters return the model's JSON unvalidated; validation always happens in
 `TriageService`, so a provider can't bypass the allowlist. Errors never carry
 ticket text, and the model has no tools: its output can't act on anything.
+
+## Cited reply drafts
+
+An agent asks for a draft from the composer ("Draft a reply"). The draft is
+only text: "Insert into reply" copies it, without its markers, into the
+composer, where the agent edits and sends it like any reply.
+
+1. **Chunks.** Publishing a version replaces the article's `kb_chunks` with
+   chunks of that version in the publish transaction: one run of paragraphs
+   per heading section, at most 1,200 characters (`chunkKbArticle`). Drafts,
+   versions in review and superseded versions are never chunked, so they can't
+   be retrieved.
+2. **Embeddings.** Right after publishing, and every
+   `KB_EMBED_INTERVAL_SECONDS` in a BullMQ sweep, chunks whose
+   `embeddingModel` differs from the configured model are embedded (the mock
+   uses `mock-hash-embed-1@256`). Changing `AI_EMBEDDING_MODEL` therefore
+   re-embeds every chunk; until then queries ignore vectors of the old model.
+   An embedding is only stored for the text hash it was computed from.
+3. **Retrieval.** The query is the ticket subject and latest customer message
+   with personal data masked. Text ranking (BM25 over accent-folded search
+   terms) and vector ranking (cosine) are fused by reciprocal rank; at most
+   five chunks are kept. Every query filters on the workspace and published
+   status. A chunk counts only if it shares two query terms (one for one- or
+   two-term queries) or reaches cosine 0.35. `KB_RETRIEVAL=atlas` runs the same
+   fusion over `$search` and `$vectorSearch` results instead (indexes
+   `kb_chunks_text` and `kb_chunks_vector`, filtered on `tenantId`, `status`
+   and `embeddingModel`); it is not exercised by the local test suite.
+4. **No coverage.** Without a relevant chunk, no model is called; the draft
+   is stored as `no_coverage` with its query terms for the KB gap report.
+5. **Draft and validation.** The model gets prompt `draft.v1` and the chunks as
+   numbered `<source>` blocks, all marked as data. Its JSON
+   (`{body, unsupportedQuestions}`) is checked by `parseDraftOutput`: a marker
+   that names no supplied chunk, or no marker at all, discards the draft as
+   `invalid_citation`; statements of four or more words without a marker are
+   listed under `uncitedSentences` for the agent. Provider outages, timeouts
+   and broken JSON are stored as `failed` with their code.
+
+Each stored draft keeps the cited article versions and chunk text, the
+retrieval mode and embedding model, the model ID, prompt version, tokens and
+latency. `GET /api/v1/tickets/{id}/ai/drafts` lists the ten newest (staff);
+`POST` creates one (`tickets:reply`, 409 `ticket_closed`). Drafts never change
+the ticket.

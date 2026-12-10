@@ -65,6 +65,9 @@ All variables live in one `.env` file at the repository root. Never commit it; `
 | `AI_BASE_URL` / `AI_MODEL` | API | empty | Required for `hosted` and `local`: base URL up to `/v1` and the model name |
 | `AI_API_KEY` | API | empty | Required for `hosted`; never logged |
 | `AI_TIMEOUT_MS` | API | `15000` | A provider call taking longer fails the suggestion with `timeout` (500–120000) |
+| `AI_EMBEDDING_MODEL` | API | empty | Embedding model for knowledge-base retrieval on the same OpenAI-compatible API (`/embeddings`). Empty with `hosted`/`local` = text retrieval only; `mock` always uses its hashing embedder |
+| `KB_RETRIEVAL` | API | `local` | `local` ranks published chunks in the API; `atlas` uses `$vectorSearch` + `$search` (create the indexes with `db:indexes` and `KB_RETRIEVAL=atlas`, `KB_VECTOR_DIMENSIONS`) |
+| `KB_EMBED_INTERVAL_SECONDS` | API | `30` (`0` under `NODE_ENV=test`) | BullMQ sweep that chunks articles published before chunking existed and re-embeds chunks of another embedding model; 0 turns it off |
 | `AI_TRIAGE_QUEUE` | API | `bullmq` (`inline` under `NODE_ENV=test`) | `bullmq` runs triage jobs from the `ai-triage` queue on `REDIS_URL`; `inline` runs them inside the request |
 | `JOB_MAX_ATTEMPTS` | API | `3` | Attempts a background job gets (1–10). Model outages, timeouts and malformed answers are retried; the last attempt stores the failure. See `docs/operations/jobs-and-logging.md` |
 | `JOB_BACKOFF_MS` | API | `5000` | Wait before the second attempt (100–600000); each further attempt waits twice as long |
