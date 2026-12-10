@@ -320,7 +320,11 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         },
       },
     },
-    indexes: [{ key: { tenantId: 1, ticketId: 1, at: 1, _id: 1 }, name: "tenant_ticket_timeline" }],
+    indexes: [
+      { key: { tenantId: 1, ticketId: 1, at: 1, _id: 1 }, name: "tenant_ticket_timeline" },
+      // Reports read the events of a period by type.
+      { key: { tenantId: 1, type: 1, at: 1 }, name: "tenant_type_at" },
+    ],
   },
   [Collections.outboxEvents]: {
     validator: {
@@ -726,6 +730,40 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       { key: { tenantId: 1, state: 1, _id: -1 }, name: "tenant_state_newest" },
       { key: { tenantId: 1, _id: -1 }, name: "tenant_newest" },
     ],
+  },
+  [Collections.reportRollups]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "date", "timeZone", "metricsVersion", "ticketsCreated", "firstResponseSecs", "resolutionSecs", "breaches",
+          "digest", "computedAt",
+        ],
+        additionalProperties: false,
+        properties: {
+          _id: objectId,
+          tenantId: objectId,
+          date: { bsonType: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          timeZone: { bsonType: "string", minLength: 1, maxLength: 64 },
+          metricsVersion: positiveInt,
+          ticketsCreated: { bsonType: ["int", "long"], minimum: 0 },
+          firstResponseSecs: { bsonType: "array", items: { bsonType: ["int", "long", "double"], minimum: 0 } },
+          resolutionSecs: { bsonType: "array", items: { bsonType: ["int", "long", "double"], minimum: 0 } },
+          breaches: {
+            bsonType: "object",
+            required: ["firstResponse", "resolution"],
+            additionalProperties: false,
+            properties: {
+              firstResponse: { bsonType: ["int", "long"], minimum: 0 },
+              resolution: { bsonType: ["int", "long"], minimum: 0 },
+            },
+          },
+          digest: { bsonType: "string", pattern: "^[0-9a-f]{64}$" },
+          computedAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, date: 1 }, name: "tenant_date_unique", unique: true }],
   },
 };
 

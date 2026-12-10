@@ -44,6 +44,7 @@ export const Collections = {
   triageSuggestions: "triage_suggestions",
   replyDrafts: "reply_drafts",
   jobRuns: "job_runs",
+  reportRollups: "report_daily_rollups",
 } as const;
 
 export interface TenantDoc {
@@ -499,4 +500,28 @@ export interface ReplyDraftDoc {
   model: TriageModelRunDoc | null;
   requestedBy: ObjectId;
   createdAt: Date;
+}
+
+/**
+ * SLA metrics of one complete local day of a workspace, stored by the rollup
+ * job from the ticket event log (`reports/sla-metrics.ts`). A rollup is only
+ * used while its `timeZone` and `metricsVersion` are still the workspace's;
+ * the job rewrites recent days whose digest no longer matches the log.
+ */
+export interface ReportRollupDoc {
+  _id: ObjectId;
+  tenantId: ObjectId;
+  /** Local date `YYYY-MM-DD`; unique per tenant. */
+  date: string;
+  timeZone: string;
+  metricsVersion: number;
+  ticketsCreated: number;
+  /** Ascending, whole seconds. */
+  firstResponseSecs: number[];
+  /** Ascending, whole seconds. */
+  resolutionSecs: number[];
+  breaches: { firstResponse: number; resolution: number };
+  /** `metricsDigest` of the values above. */
+  digest: string;
+  computedAt: Date;
 }

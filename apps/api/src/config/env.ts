@@ -83,6 +83,13 @@ const EnvSchema = z.object({
   KB_RETRIEVAL: z.enum(["local", "atlas"]).default("local"),
   /** How often chunks without a current embedding are embedded; 0 turns the sweep off (the default under test). */
   KB_EMBED_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(3600).optional(),
+  /**
+   * How often the daily SLA rollups are (re)computed; 0 turns the job off.
+   * Defaults to 900, and to 0 when NODE_ENV=test.
+   */
+  REPORT_ROLLUP_INTERVAL_SECONDS: z.coerce.number().int().min(0).max(86_400).optional(),
+  /** Complete local days the rollup job recomputes on each run, so late events still reach the rollups. */
+  REPORT_ROLLUP_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(92).default(7),
   /** A provider call taking longer is abandoned and the suggestion fails with `timeout`. */
   AI_TIMEOUT_MS: z.coerce.number().int().min(500).max(120_000).default(15_000),
   /**
@@ -113,8 +120,9 @@ const EnvSchema = z.object({
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT" | "KB_EMBED_INTERVAL_SECONDS"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT" | "KB_EMBED_INTERVAL_SECONDS" | "REPORT_ROLLUP_INTERVAL_SECONDS"> & {
     KB_EMBED_INTERVAL_SECONDS: number;
+    REPORT_ROLLUP_INTERVAL_SECONDS: number;
     LOG_FORMAT: "json" | "text";
     AI_TRIAGE_QUEUE: "bullmq" | "inline";
     COOKIE_SECURE: boolean;
@@ -144,7 +152,7 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, KB_EMBED_INTERVAL_SECONDS, ...rest } =
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, KB_EMBED_INTERVAL_SECONDS, REPORT_ROLLUP_INTERVAL_SECONDS, ...rest } =
     result.data;
   return Object.freeze({
     ...rest,
@@ -153,6 +161,7 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
     REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
     REALTIME_REDIS: REALTIME_REDIS === undefined ? rest.NODE_ENV !== "test" : REALTIME_REDIS === "true",
     KB_EMBED_INTERVAL_SECONDS: KB_EMBED_INTERVAL_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 30),
+    REPORT_ROLLUP_INTERVAL_SECONDS: REPORT_ROLLUP_INTERVAL_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 900),
     SLA_BREACH_CHECK_SECONDS: SLA_BREACH_CHECK_SECONDS ?? (rest.NODE_ENV === "test" ? 0 : 60),
     COOKIE_SECURE: COOKIE_SECURE === undefined ? rest.NODE_ENV === "production" : COOKIE_SECURE === "true",
   });

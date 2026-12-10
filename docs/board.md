@@ -12,8 +12,8 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 | 06 | Realtime presence & collision detection | Socket.IO rooms, Redis presence, "replying" banner, outbox relay | done |
 | 07 | Knowledge base & suggested triage | Versioned articles; rule-first triage with a mock provider, agent confirms | done |
 | 08 | Jobs, observability & staging | Retries and dead-letter queue, structured logs, staging environment | in progress (staging IaC + runbook written; first apply, job states in the UI open) |
-| 09 | Cited reply drafts | Hybrid retrieval with tenant filter, citation validator, draft panel | todo |
-| 10 | Reports & KB gaps | SLA aggregations, daily rollups, KB gap report, safe CSV export | todo |
+| 09 | Cited reply drafts | Hybrid retrieval with tenant filter, citation validator, draft panel | in progress (retrieval, drafts and isolation tests done; fixture evaluation open) |
+| 10 | Reports & KB gaps | SLA aggregations, daily rollups, KB gap report, safe CSV export | in progress (API done; dashboard and CSV export open) |
 | 11 | Security hardening | Tenant/role audit, rate limits, abuse suite, backup restore | todo |
 | 12 | Release | Release candidate, public demo with monitoring, case study | todo |
 
@@ -74,6 +74,14 @@ Status: `todo` · `doing` · `done`. Updated at the end of each week together wi
 - [x] Live queue updates and the "replying" collision banner; stale-draft notice in the composer
 - [x] Tests for room authorization, reconnect refetch and duplicate event suppression
 - [x] Delivery guarantees documented; 500 concurrent sockets benchmarked with hardware and results recorded
+
+## Week 10 checklist
+
+- [x] SLA metrics per local day from the event log: first response, resolution, breaches (`docs/reports/metrics.md`)
+- [x] Daily rollup job with digests; reconciliation of rollups against the event log
+- [x] KB gap report grouping no-coverage drafts and unanswered questions
+- [ ] Reports dashboard with accessible chart summaries and safe CSV export
+- [ ] Load test of queue and reports at 50k tickets; indexes from explain plans
 
 ## Risks
 
