@@ -193,6 +193,8 @@ export class KbRetriever {
 
     const termSet = new Set(queryTerms);
     const relevant = candidates
+      // Defence in depth: never trust the query or a search index to have applied the workspace filter.
+      .filter((c) => c.chunk.tenantId.equals(tenantId) && c.chunk.status === "published")
       .map(({ chunk, textScore, similarity }) => {
         const matchedTerms = new Set(chunk.terms.filter((t) => termSet.has(t))).size;
         return { chunk, textScore, similarity, matchedTerms };
@@ -248,7 +250,7 @@ export class KbRetriever {
     limit: number,
   ): Promise<{ chunk: KbChunkDoc; textScore: number; similarity: number | null }[]> {
     // `$vectorSearch` and `$search` must be the first stage, so these run on the raw collection;
-    // both pipelines carry the workspace and status filter themselves.
+    // both pipelines carry the workspace and status filter themselves (and `search` checks again).
     const text = await this.rawChunks.aggregate<KbChunkDoc>(atlasTextPipeline(tenantId, query, limit)).toArray();
     const vector = queryVector
       ? await this.rawChunks
@@ -264,8 +266,7 @@ export class KbRetriever {
       if (existing) existing.similarity = similarity;
       else merged.set(chunk._id.toHexString(), { chunk, textScore: 0, similarity });
     }
-    // Defence in depth: never trust a search index to have applied the workspace filter.
-    return [...merged.values()].filter((c) => c.chunk.tenantId.equals(tenantId) && c.chunk.status === "published");
+    return [...merged.values()];
   }
 }
 

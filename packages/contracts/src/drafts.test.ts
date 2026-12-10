@@ -84,6 +84,43 @@ describe("parseDraftOutput", () => {
   });
 });
 
+describe("forged citations", () => {
+  const ok = (body: string, sources = 2) => parseDraftOutput({ body, unsupportedQuestions: [] }, sources);
+
+  it("refuses a draft as soon as any marker points past the supplied sources", () => {
+    expect(ok("Refunds are pro rata [1][9].")).toEqual({ ok: false, code: "invalid_citation", forged: [9] });
+    expect(ok("Refunds are pro rata [1]. Plans renew yearly [0].")).toEqual({ ok: false, code: "invalid_citation", forged: [0] });
+    expect(ok("Refunds are pro rata [1]. See also [999].")).toEqual({ ok: false, code: "invalid_citation", forged: [999] });
+    // A forged marker hidden in a later paragraph, after valid ones.
+    expect(ok("Refunds are pro rata [1].\n\nInvoices are under Billing [2].\n\nRefunds are instant [3].")).toMatchObject({ forged: [3] });
+    expect(ok("Refunds are pro rata [1].", 0)).toEqual({ ok: false, code: "invalid_citation", forged: [1] });
+  });
+
+  it("reads zero-padded markers as the number they name", () => {
+    expect(ok("Refunds are pro rata [01].")).toMatchObject({ ok: true, markers: [1] });
+    expect(ok("Refunds are pro rata [003].")).toEqual({ ok: false, code: "invalid_citation", forged: [3] });
+  });
+
+  it("does not count look-alike markers as citations", () => {
+    for (const body of ["Refunds are always instant (1).", "Refunds are always instant ［1］.", "Refunds are always instant [1, 2].", "Refunds are always instant [ 1 ]."]) {
+      expect(ok(body)).toEqual({ ok: false, code: "invalid_citation", forged: [] });
+    }
+    // Next to a real citation they stay uncited statements for the agent to check.
+    expect(ok("Invoices are under Billing [2]. Refunds are always instant [1, 2].")).toMatchObject({
+      ok: true,
+      markers: [2],
+      uncitedSentences: ["Refunds are always instant [1, 2]."],
+    });
+  });
+
+  it("refuses oversized bodies and too many unsupported questions instead of truncating them", () => {
+    expect(parseDraftOutput({ body: `${"a".repeat(4_000)} [1]`, unsupportedQuestions: [] }, 1)).toEqual({ ok: false, code: "invalid_output" });
+    expect(parseDraftOutput({ body: "x [1]", unsupportedQuestions: ["a", "b", "c", "d", "e", "f"] }, 1)).toEqual({ ok: false, code: "invalid_output" });
+    expect(parseDraftOutput("x [1]", 1)).toEqual({ ok: false, code: "invalid_output" });
+    expect(parseDraftOutput(null, 1)).toEqual({ ok: false, code: "invalid_output" });
+  });
+});
+
 describe("ReplyDraftSchema", () => {
   it("only carries the review label", () => {
     const draft = {

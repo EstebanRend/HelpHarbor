@@ -29,7 +29,12 @@ export const DRAFT_SYSTEM_PROMPT = [
   'Answer with one JSON object and nothing else: {"body": "...", "unsupportedQuestions": ["..."]}',
 ].join("\n");
 
-const defuse = (text: string) => text.replace(/<\/?\s*(ticket|source)\b[^>]*>/gi, "[tag]");
+/**
+ * Neutralises anything that could pass for one of the wrapper tags, closed or
+ * not, with any spacing (`</source>`, `< /ticket >`, `<SOURCE marker="9"` at
+ * the end of a line), so text inside a block can't end it or open a new one.
+ */
+export const defuse = (text: string) => text.replace(/<\s*\/?\s*(?:ticket|source)\b[^>\n]*>?/gi, "[tag]");
 
 /** Masked customer text used for retrieval and the prompt: subject and latest customer message, cut to `DRAFT_TICKET_MAX`. */
 export function draftQuery(subject: string, latestCustomerText: string): string {

@@ -230,3 +230,29 @@ retrieval mode and embedding model, the model ID, prompt version, tokens and
 latency. `GET /api/v1/tickets/{id}/ai/drafts` lists the ten newest (staff);
 `POST` creates one (`tickets:reply`, 409 `ticket_closed`). Drafts never change
 the ticket.
+
+### Trust boundary of drafts
+
+- **Retrieval isolation.** Besides the query filter on `tenantId` and
+  `status: "published"`, `KbRetriever.search` drops any candidate of another
+  workspace or not published, whatever the database or a search index
+  returned. Vectors of another embedding model are never compared; when the
+  query can't be embedded, ranking falls back to text only.
+- **Injection.** Ticket text, article titles, headings and text are data.
+  Anything that could pass for a `<ticket>` or `<source>` tag — closed or not,
+  any case or spacing (`< /ticket >`, `<SOURCE marker="9"`) — becomes `[tag]`
+  before the prompt is built, so a customer or article can't end its block or
+  add a source. Attribute quotes in titles and headings become `'`.
+- **Forged citations.** Any marker outside `1…n` (including `[0]` and
+  zero-padded numbers past `n`) discards the whole draft, even next to valid
+  ones. Look-alikes such as `(1)`, `［1］` or `[1, 2]` are not citations: alone
+  they leave the draft uncited (`invalid_citation`), next to a real marker the
+  sentence is listed as uncited.
+
+Covered by `apps/api/src/kb/kb-retriever.spec.ts` (fake database returning
+foreign, unpublished and other-model chunks), `apps/api/src/ai/draft-prompt.spec.ts`
+(tag variants, forged source blocks, PII masking),
+`packages/contracts/src/drafts.test.ts` (forged-citation forms) and
+`apps/api/test/reply-drafts.e2e.spec.ts` (versions in review and another
+workspace's article never reach the model; an injected source block in an
+inbound email is not a source, and a model that obeys it is discarded).
