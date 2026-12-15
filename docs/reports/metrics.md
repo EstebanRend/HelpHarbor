@@ -102,6 +102,47 @@ customer data. Query terms come from text that was masked before retrieval,
 and terms with digits (order numbers, card fragments) and the mask
 placeholders `email`, `card` and `phone` are dropped.
 
+## Dashboard and CSV export
+
+`/reports` in the web console (nav entry **Reports**, leads and admins) shows
+one period at a time, chosen with two date fields and kept in the URL
+(`?from=&to=`). Without a period it shows the last 28 complete local days;
+a period the API would refuse (impossible date, reversed, longer than 92 days)
+falls back to that default with a notice. Agents see a short note instead of
+data, and the API answers their report requests with 403 either way.
+
+- **SLA performance**: tiles for tickets received, median first response,
+  median resolution and missed targets, each with its count and 90th
+  percentile in words; a bar chart of tickets received per day with a red
+  mark on days with a missed target. The chart's caption states the same
+  facts in a sentence (total, busiest day, missed targets and on how many
+  days) and is the chart's accessible name; every figure is also in the
+  "Daily figures" table, which says for each day whether it came from a
+  rollup or was computed live.
+- **Rollup check**: the reconciliation summary, with the differing fields of
+  each mismatched day.
+- **Knowledge-base gaps**: the gap groups as a table (terms, tickets, no
+  article, unanswered, last seen, example ticket numbers).
+
+`GET /reports/export?kind=sla|kb-gaps&from&to` (web app) downloads the same
+figures as CSV (`helpharbor-<kind>-<from>-to-<to>.csv`, `no-store`,
+`nosniff`). The web app only formats what the API returns, so the API's
+`reports:read` check applies (403 for agents, 401 signed out); an unknown kind
+or invalid period is 400.
+
+| File | Columns |
+|---|---|
+| SLA | `date`, `tickets_created`, `first_response_count`, `first_response_median_mins`, `first_response_p90_mins`, `resolution_count`, `resolution_median_mins`, `resolution_p90_mins`, `first_response_breaches`, `resolution_breaches`, `source`; one row per day, then a `total` row with the period totals |
+| KB gaps | `topic` (terms, space-separated), `tickets`, `no_coverage`, `unanswered`, `first_seen_at`, `last_seen_at`, `example_tickets` (`#42 #17`) |
+
+CSV rules: UTF-8 with a byte-order mark, CRLF line ends, every text cell
+quoted with doubled quotes, numbers unquoted, missing values empty. A text
+cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return (also
+after leading spaces) gets a leading `'`, so a spreadsheet shows it as text
+instead of running it as a formula. Gap terms come from customer questions,
+so this matters there. `apps/web/src/lib/reports.test.ts` covers these rules
+and that the total row equals the report's totals.
+
 ## Known limits
 
 - Dropping the mask placeholders also drops a genuine "email" or "phone"
@@ -111,4 +152,8 @@ placeholders `email`, `card` and `phone` are dropped.
 - Drafts have no reject action yet, so rejected drafts can't feed the gap
   report.
 - Live days read every relevant event of the period's tickets; the queue and
-  reports have not been load-tested at 50,000 tickets yet.
+  reports have not been load-tested at 50,000 tickets yet, so no indexes were
+  added from explain plans for them.
+- The dashboard chart shows tickets received only; durations are in the tiles
+  and the daily table, not drawn.
+- Exports cover one period of at most 92 days, like the reports.
