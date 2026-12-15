@@ -1,11 +1,14 @@
 import { Module } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../config/env";
 import { JobsModule } from "../jobs/jobs.module";
+import { KbModule } from "../kb/kb.module";
 import { SlaModule } from "../sla/sla.module";
 import { TicketsModule } from "../tickets/tickets.module";
 import { AI_PROVIDER, type AiProvider } from "./ai-provider";
 import { MockAiProvider } from "./mock-ai.provider";
 import { OpenAiCompatibleProvider } from "./openai-compatible.provider";
+import { ReplyDraftsController } from "./reply-drafts.controller";
+import { ReplyDraftsService } from "./reply-drafts.service";
 import { TriageController } from "./triage.controller";
 import { TriageJobs } from "./triage.job";
 import { TriageService } from "./triage.service";
@@ -29,12 +32,13 @@ export function createAiProvider(config: AppConfig): AiProvider | null {
 }
 
 @Module({
-  imports: [TicketsModule, SlaModule, JobsModule],
-  controllers: [TriageController],
+  imports: [TicketsModule, SlaModule, JobsModule, KbModule],
+  controllers: [TriageController, ReplyDraftsController],
   providers: [
     { provide: AI_PROVIDER, inject: [APP_CONFIG], useFactory: createAiProvider },
     TriageService,
     TriageJobs,
+    ReplyDraftsService,
   ],
   exports: [AI_PROVIDER, TriageService],
 })

@@ -406,6 +406,16 @@ export function buildSyntheticDataset(
             threadMatch: null,
             receivedAt: at,
           });
+          // Same history as a reply or note written in the console, so timelines and reports see it.
+          dataset.events.push({
+            _id: syntheticId("event", tenant.slug, number, "message", k),
+            tenantId: tenant.id,
+            ticketId,
+            type: internal ? "note.added" : "message.sent",
+            actor: { type: "user", id: author.id },
+            at,
+            payload: { messageId, kind: internal ? "internal" : "public" },
+          });
           if (!internal) agentTurns += 1;
         }
       });
@@ -422,15 +432,28 @@ export function buildSyntheticDataset(
         payload: { number, channel: "email", status: "new", followUpOfTicketId: null },
       });
       if (status !== "new") {
+        const actor = assignee ? { type: "user" as const, id: assignee.id } : { type: "system" as const };
+        // A ticket is only ever closed after being solved, so a closed one gets both steps.
         dataset.events.push({
           _id: syntheticId("event", tenant.slug, number, "status"),
           tenantId: tenant.id,
           ticketId,
           type: "ticket.status_changed",
-          actor: assignee ? { type: "user", id: assignee.id } : { type: "system" },
+          actor,
           at: lastActivityAt,
-          payload: { from: "new", to: status, reason: "synthetic_seed" },
+          payload: { from: "new", to: status === "closed" ? "solved" : status, reason: "synthetic_seed" },
         });
+        if (status === "closed") {
+          dataset.events.push({
+            _id: syntheticId("event", tenant.slug, number, "closed"),
+            tenantId: tenant.id,
+            ticketId,
+            type: "ticket.status_changed",
+            actor,
+            at: lastActivityAt,
+            payload: { from: "solved", to: "closed", reason: "synthetic_seed" },
+          });
+        }
       }
 
       dataset.tickets.push({

@@ -118,12 +118,30 @@ describe("synthetic tickets", () => {
     }
   });
 
-  it("records a creation event per ticket and a received event per customer message", () => {
+  it("records a creation event per ticket and an event per message, as the console would", () => {
     const created = data.events.filter((e) => e.type === "ticket.created");
     expect(created).toHaveLength(400);
     const received = data.events.filter((e) => e.type === "message.received");
     expect(received).toHaveLength(data.messages.filter((m) => m.authorType === "customer").length);
+    const sent = data.events.filter((e) => e.type === "message.sent");
+    expect(sent).toHaveLength(data.messages.filter((m) => m.authorType === "agent" && m.kind === "public").length);
+    const notes = data.events.filter((e) => e.type === "note.added");
+    expect(notes).toHaveLength(data.messages.filter((m) => m.kind === "internal").length);
+    for (const event of [...sent, ...notes]) {
+      const message = data.messages.find((m) => m._id.equals(event.payload.messageId as never))!;
+      expect(event.at).toEqual(message.occurredAt);
+      expect(event.actor).toEqual({ type: "user", id: message.authorUserId });
+    }
+  });
+
+  it("solves a ticket before closing it, so reports see its resolution", () => {
     const changed = data.events.filter((e) => e.type === "ticket.status_changed");
-    expect(changed).toHaveLength(data.tickets.filter((t) => t.status !== "new").length);
+    const closed = data.tickets.filter((t) => t.status === "closed").length;
+    expect(closed).toBeGreaterThan(0);
+    expect(changed).toHaveLength(data.tickets.filter((t) => t.status !== "new").length + closed);
+    for (const ticket of data.tickets.filter((t) => t.status === "closed")) {
+      const steps = changed.filter((e) => e.ticketId.equals(ticket._id)).map((e) => [e.payload.from, e.payload.to]);
+      expect(steps).toEqual([["new", "solved"], ["solved", "closed"]]);
+    }
   });
 });

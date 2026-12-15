@@ -3,6 +3,7 @@ import {
   type AggregateOptions,
   type Collection,
   type CountDocumentsOptions,
+  type DeleteOptions,
   type DeleteResult,
   type Document,
   type Filter,
@@ -103,6 +104,11 @@ export class TenantScopedCollection<T extends TenantOwned & Document> {
   deleteOne(filter: Filter<T>): Promise<DeleteResult> {
     this.assertScoped(filter, "deleteOne");
     return this.collection.deleteOne(filter);
+  }
+
+  deleteMany(filter: Filter<T>, options?: DeleteOptions): Promise<DeleteResult> {
+    this.assertScoped(filter, "deleteMany");
+    return this.collection.deleteMany(filter, options);
   }
 
   /** The first stage must be a `$match` on a concrete `tenantId`. */

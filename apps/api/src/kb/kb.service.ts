@@ -15,10 +15,11 @@ import {
 import { type ClientSession, type Db, type Filter, MongoClient, ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
 import { MONGO_CLIENT, MONGO_DB } from "../database/database.module";
-import { Collections, type KbArticleDoc, type KbArticleVersionDoc } from "../database/documents";
+import { Collections, type KbArticleDoc, type KbArticleVersionDoc, type KbChunkDoc } from "../database/documents";
 import { TenantScopedCollection } from "../database/tenant-scoped-collection";
 import { ApiError } from "../http/api-error";
 import { TenancyRepository } from "../tenants/tenancy.repository";
+import { replaceArticleChunks } from "./kb-chunks";
 
 const TRANSACTION_OPTIONS = {
   readPreference: "primary",
@@ -96,6 +97,7 @@ export interface KbWriteResult {
 export class KbService {
   private readonly articles: TenantScopedCollection<KbArticleDoc>;
   private readonly versions: TenantScopedCollection<KbArticleVersionDoc>;
+  private readonly chunks: TenantScopedCollection<KbChunkDoc>;
 
   constructor(
     @Inject(MONGO_DB) db: Db,
@@ -104,6 +106,7 @@ export class KbService {
   ) {
     this.articles = new TenantScopedCollection(db.collection<KbArticleDoc>(Collections.kbArticles));
     this.versions = new TenantScopedCollection(db.collection<KbArticleVersionDoc>(Collections.kbArticleVersions));
+    this.chunks = new TenantScopedCollection(db.collection<KbChunkDoc>(Collections.kbChunks));
   }
 
   async list(auth: TenantAuthContext, query: KbArticleListQuery): Promise<KbArticleListResponse> {
@@ -226,7 +229,11 @@ export class KbService {
     }, now);
   }
 
-  /** Publishes the submitted version; the previously published one becomes `superseded`. */
+  /**
+   * Publishes the submitted version; the previously published one becomes
+   * `superseded`. The article's retrieval chunks are replaced with the new
+   * version's in the same transaction (embeddings follow after the commit).
+   */
   async publish(auth: TenantAuthContext, id: ObjectId, expectedVersion: number, now = new Date()): Promise<KbWriteResult> {
     return this.command(auth, id, expectedVersion, async (head, latest, session) => {
       if (latest.status !== "in_review") throw problem("not_in_review");
@@ -243,6 +250,7 @@ export class KbService {
         { $set: { status: "published", publishedAt: now, reviewedBy: auth.user._id, reviewNote: null } },
         { session },
       );
+      await replaceArticleChunks(this.chunks, latest, session, now);
       return { latestStatus: "published", publishedVersion: latest.number, publishedTitle: latest.title };
     }, now);
   }

@@ -1,5 +1,11 @@
 import {
   AiProviderNameSchema,
+  DRAFT_BODY_MAX,
+  DRAFT_FAILURE_CODES,
+  DRAFT_SOURCES_MAX,
+  KB_CHUNK_MAX_CHARS,
+  KB_RETRIEVAL_MODES,
+  REPLY_DRAFT_STATUSES,
   JOB_HISTORY_LIMIT,
   JOB_KINDS,
   JOB_MAX_ATTEMPTS_LIMIT,
@@ -314,7 +320,11 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
         },
       },
     },
-    indexes: [{ key: { tenantId: 1, ticketId: 1, at: 1, _id: 1 }, name: "tenant_ticket_timeline" }],
+    indexes: [
+      { key: { tenantId: 1, ticketId: 1, at: 1, _id: 1 }, name: "tenant_ticket_timeline" },
+      // Reports read the events of a period by type.
+      { key: { tenantId: 1, type: 1, at: 1 }, name: "tenant_type_at" },
+    ],
   },
   [Collections.outboxEvents]: {
     validator: {
@@ -497,6 +507,106 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       { key: { tenantId: 1, status: 1 }, name: "tenant_status" },
     ],
   },
+  [Collections.kbChunks]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "articleId", "articleVersion", "status", "index", "title", "heading", "text", "terms", "textHash",
+          "embeddingModel", "embedding", "embeddedAt", "createdAt",
+        ],
+        properties: {
+          tenantId: objectId,
+          articleId: objectId,
+          articleVersion: positiveInt,
+          status: { enum: ["published"] },
+          index: { bsonType: ["int", "long"], minimum: 0 },
+          title: { bsonType: "string", minLength: 1, maxLength: KB_TITLE_MAX },
+          heading: { bsonType: "string" },
+          text: { bsonType: "string", minLength: 1, maxLength: KB_CHUNK_MAX_CHARS },
+          terms: { bsonType: "array", items: { bsonType: "string" } },
+          textHash: { bsonType: "string", pattern: "^[a-f0-9]{64}$" },
+          embeddingModel: { bsonType: ["string", "null"] },
+          embedding: { bsonType: ["array", "null"], items: { bsonType: ["double", "int"] } },
+          embeddedAt: { bsonType: ["date", "null"] },
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [
+      { key: { tenantId: 1, articleId: 1, index: 1 }, name: "tenant_article_index_unique", unique: true },
+      // Retrieval always filters on workspace and status; the embedder looks for chunks of another model.
+      { key: { tenantId: 1, status: 1, embeddingModel: 1 }, name: "tenant_status_model" },
+      { key: { embeddingModel: 1, _id: 1 }, name: "model_id" },
+    ],
+  },
+  [Collections.replyDrafts]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "ticketId", "ticketVersion", "status", "body", "citations", "uncitedSentences", "unsupportedQuestions",
+          "failureCode", "retrieval", "model", "requestedBy", "createdAt",
+        ],
+        properties: {
+          tenantId: objectId,
+          ticketId: objectId,
+          ticketVersion: positiveInt,
+          status: { enum: [...REPLY_DRAFT_STATUSES] },
+          body: { bsonType: ["string", "null"], maxLength: DRAFT_BODY_MAX },
+          citations: {
+            bsonType: "array",
+            maxItems: DRAFT_SOURCES_MAX,
+            items: {
+              bsonType: "object",
+              required: ["marker", "articleId", "articleVersion", "chunkId", "heading", "excerpt"],
+              additionalProperties: false,
+              properties: {
+                marker: { bsonType: ["int", "long"], minimum: 1, maximum: DRAFT_SOURCES_MAX },
+                articleId: objectId,
+                articleVersion: positiveInt,
+                chunkId: objectId,
+                heading: { bsonType: "string" },
+                excerpt: { bsonType: "string", maxLength: KB_CHUNK_MAX_CHARS },
+              },
+            },
+          },
+          uncitedSentences: { bsonType: "array", items: { bsonType: "string" } },
+          unsupportedQuestions: { bsonType: "array", maxItems: 5, items: { bsonType: "string" } },
+          failureCode: { enum: [...DRAFT_FAILURE_CODES, null] },
+          retrieval: {
+            bsonType: "object",
+            required: ["mode", "embeddingModel", "queryTerms", "candidates"],
+            properties: {
+              mode: { enum: [...KB_RETRIEVAL_MODES] },
+              embeddingModel: { bsonType: ["string", "null"] },
+              queryTerms: { bsonType: "array", maxItems: 20, items: { bsonType: "string" } },
+              candidates: { bsonType: "array", maxItems: DRAFT_SOURCES_MAX },
+            },
+          },
+          model: {
+            bsonType: ["object", "null"],
+            required: ["provider", "modelId", "promptVersion", "inputTokens", "outputTokens", "latencyMs"],
+            properties: {
+              provider: { enum: [...AiProviderNameSchema.options] },
+              modelId: { bsonType: "string" },
+              promptVersion: { bsonType: "string" },
+              inputTokens: { bsonType: ["int", "long", "null"], minimum: 0 },
+              outputTokens: { bsonType: ["int", "long", "null"], minimum: 0 },
+              latencyMs: { bsonType: ["int", "long", "double"], minimum: 0 },
+            },
+          },
+          requestedBy: objectId,
+          createdAt: date,
+        },
+      },
+    },
+    indexes: [
+      { key: { tenantId: 1, ticketId: 1, createdAt: -1 }, name: "tenant_ticket_created" },
+      // The KB gap report reads no-coverage drafts of a period.
+      { key: { tenantId: 1, status: 1, createdAt: -1 }, name: "tenant_status_created" },
+    ],
+  },
   [Collections.triageSuggestions]: {
     validator: {
       $jsonSchema: {
@@ -620,6 +730,40 @@ export const COLLECTION_SPECS: Readonly<Record<string, CollectionSpec>> = {
       { key: { tenantId: 1, state: 1, _id: -1 }, name: "tenant_state_newest" },
       { key: { tenantId: 1, _id: -1 }, name: "tenant_newest" },
     ],
+  },
+  [Collections.reportRollups]: {
+    validator: {
+      $jsonSchema: {
+        bsonType: "object",
+        required: [
+          "tenantId", "date", "timeZone", "metricsVersion", "ticketsCreated", "firstResponseSecs", "resolutionSecs", "breaches",
+          "digest", "computedAt",
+        ],
+        additionalProperties: false,
+        properties: {
+          _id: objectId,
+          tenantId: objectId,
+          date: { bsonType: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          timeZone: { bsonType: "string", minLength: 1, maxLength: 64 },
+          metricsVersion: positiveInt,
+          ticketsCreated: { bsonType: ["int", "long"], minimum: 0 },
+          firstResponseSecs: { bsonType: "array", items: { bsonType: ["int", "long", "double"], minimum: 0 } },
+          resolutionSecs: { bsonType: "array", items: { bsonType: ["int", "long", "double"], minimum: 0 } },
+          breaches: {
+            bsonType: "object",
+            required: ["firstResponse", "resolution"],
+            additionalProperties: false,
+            properties: {
+              firstResponse: { bsonType: ["int", "long"], minimum: 0 },
+              resolution: { bsonType: ["int", "long"], minimum: 0 },
+            },
+          },
+          digest: { bsonType: "string", pattern: "^[0-9a-f]{64}$" },
+          computedAt: date,
+        },
+      },
+    },
+    indexes: [{ key: { tenantId: 1, date: 1 }, name: "tenant_date_unique", unique: true }],
   },
 };
 

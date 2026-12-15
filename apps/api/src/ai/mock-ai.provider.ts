@@ -1,5 +1,6 @@
 import { TRIAGE_CATEGORIES, guessLanguage, type TriageCategory } from "@helpharbor/contracts";
 import type { AiObjectRequest, AiObjectResult, AiProvider } from "./ai-provider";
+import { mockDraft } from "./mock-draft";
 
 export const MOCK_MODEL_ID = "mock-triage-1";
 
@@ -26,6 +27,7 @@ export class MockAiProvider implements AiProvider {
   readonly modelId = MOCK_MODEL_ID;
 
   async generateObject(request: AiObjectRequest): Promise<AiObjectResult> {
+    if (request.task === "reply_draft") return this.result(request, mockDraft(request.input));
     const text = request.input.toLowerCase();
     let best: { category: TriageCategory; hits: string[] } = { category: "how_to", hits: [] };
     for (const category of Object.keys(TRIAGE_CATEGORIES) as TriageCategory[]) {
@@ -43,6 +45,10 @@ export class MockAiProvider implements AiProvider {
           ? ["No clear signal; defaulted to a how-to question"]
           : [`Mentions ${best.hits.slice(0, 3).map((hit) => `"${hit}"`).join(", ")}`],
     };
+    return this.result(request, raw);
+  }
+
+  private result(request: AiObjectRequest, raw: unknown): AiObjectResult {
     return {
       raw,
       provider: this.name,

@@ -13,6 +13,8 @@ import {
   sendReply,
 } from "@/lib/ticket-commands";
 import { STATUS_LABELS } from "@/lib/tickets";
+import { insertDraft } from "@/lib/drafts";
+import { DraftPanel } from "./draft-panel";
 import { useLiveActivity } from "./live-console";
 
 export interface MacroOption {
@@ -30,6 +32,8 @@ interface Props {
   csrfToken: string;
   /** Shared macros of the workspace; the picker is hidden when there are none. */
   macros?: readonly MacroOption[];
+  /** Shows the cited AI draft panel above the text. */
+  aiDrafts?: boolean;
 }
 
 /**
@@ -42,7 +46,7 @@ interface Props {
  * still answers 409 instead of being skipped over silently. While the draft
  * is not blank, the agent shows as "replying" to everyone else on the ticket.
  */
-export function ReplyComposer({ ticketId, version, messageCount, status, allowedStatuses, csrfToken, macros = [] }: Props) {
+export function ReplyComposer({ ticketId, version, messageCount, status, allowedStatuses, csrfToken, macros = [], aiDrafts = true }: Props) {
   const router = useRouter();
   const [kind, setKind] = useState<MessageKind>("public");
   const [text, setText] = useState("");
@@ -99,6 +103,15 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
         }
         setProblem(commandErrorMessage(result.code));
     }
+  }
+
+  /** A draft always becomes a public reply; the agent's own text stays above it. */
+  function insertAiDraft(draftText: string) {
+    const next = insertDraft(text, draftText);
+    setKind("public");
+    setText(next);
+    setProblem(null);
+    draftChanged(next);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -174,6 +187,7 @@ export function ReplyComposer({ ticketId, version, messageCount, status, allowed
           </label>
         ))}
       </fieldset>
+      {aiDrafts ? <DraftPanel ticketId={ticketId} csrfToken={csrfToken} onInsert={insertAiDraft} /> : null}
       {macros.length > 0 ? (
         <div className="composer__macro">
           <label htmlFor="composer-macro">Macro</label>

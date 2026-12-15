@@ -11,7 +11,7 @@ export interface NavItem {
 const NAVIGATION: readonly NavItem[] = [
   { label: "Queue", href: "/console", permission: "tickets:read", available: true },
   { label: "Knowledge base", href: "/kb", permission: "tickets:read", available: true },
-  { label: "Reports", href: "/reports", permission: "reports:read", available: false },
+  { label: "Reports", href: "/reports", permission: "reports:read", available: true },
   { label: "SLA policies", href: "/settings/sla", permission: "sla:manage", available: true },
   { label: "Members", href: "/settings/members", permission: "members:manage", available: true },
 ];
