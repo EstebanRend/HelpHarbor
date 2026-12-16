@@ -107,6 +107,7 @@ Generated from the route decorators; rewrite after a reviewed change with
 | `pnpm seed` | Creates collections and indexes and upserts the demo workspaces, accounts, macros, SLA settings and 400 synthetic tickets; a rerun changes nothing. |
 | `pnpm demo:reset` | Drops the database and seeds it again, so a demo that visitors changed starts over. The password is checked before anything is dropped. Refused with `NODE_ENV=production`, and for a database that is not on this machine unless you add `-- --allow-remote`. Exit 0 done, 1 seed failed, 2 refused or usage error. |
 | `pnpm changelog` | Rewrites `CHANGELOG.md` from the `--no-ff` merges on `main`, one entry per merged branch; merges after the newest `v*` tag go under the version in `VERSION`. |
+| `pnpm demo:smoke --web <url>` | Read-only smoke test of a deployed demo (health, headers, version, demo sign-in, queue, realtime handshake, sign-out); password from `DEMO_SMOKE_PASSWORD`. Exit 0 passed, 1 a check failed, 2 usage error. See [public demo](../operations/public-demo.md). |
 | `pnpm test:scripts` | Unit tests of the release scripts (`node:test`). |
 
 Cutting a release: set the version in `VERSION` and the workspace

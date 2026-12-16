@@ -25,3 +25,8 @@ output "mongodb_uri" {
   value       = local.mongodb_uri
   sensitive   = true
 }
+
+output "demo_smoke_command" {
+  description = "Read-only smoke test of this deployment (DEMO_SMOKE_PASSWORD = the demo password); the demo-monitor workflow runs the same check on a schedule."
+  value       = "node scripts/demo-smoke.mjs --web ${local.web_url} --api ${local.api_url}"
+}

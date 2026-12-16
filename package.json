@@ -20,6 +20,7 @@
     "verify:mongo": "pnpm --filter @helpharbor/api verify:mongo",
     "seed": "pnpm --filter @helpharbor/api seed",
     "demo:reset": "pnpm --filter @helpharbor/api demo:reset",
+    "demo:smoke": "node scripts/demo-smoke.mjs",
     "changelog": "node scripts/changelog.mjs",
     "test:scripts": "node --test scripts/tests/*.test.mjs",
     "e2e": "pnpm --filter @helpharbor/e2e e2e"

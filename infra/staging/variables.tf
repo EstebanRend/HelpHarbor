@@ -85,3 +85,32 @@ variable "service_plan" {
   type        = string
   default     = "starter"
 }
+
+# --- Public demo ------------------------------------------------------------
+
+variable "public_demo" {
+  description = "Run this stack as the public demo: anyone may sign in with the published demo password, so the database is reset to the seed every night."
+  type        = bool
+  default     = false
+}
+
+variable "demo_password" {
+  description = "Password of every demo account on the public demo. It is published, so it protects nothing; it only has to pass the seed's own checks. Required when public_demo is true."
+  type        = string
+  default     = ""
+  sensitive   = true
+  validation {
+    condition     = !var.public_demo || (length(var.demo_password) >= 12 && !anytrue([for p in ["change-me", "changeme", "password"] : startswith(lower(var.demo_password), p)]))
+    error_message = "With public_demo, demo_password must have at least 12 characters and must not start with a template value (change-me, password)."
+  }
+}
+
+variable "demo_reset_schedule" {
+  description = "Cron schedule (UTC) of the nightly demo reset."
+  type        = string
+  default     = "0 4 * * *"
+  validation {
+    condition     = length(split(" ", trimspace(var.demo_reset_schedule))) == 5
+    error_message = "demo_reset_schedule must be a five-field cron expression."
+  }
+}
