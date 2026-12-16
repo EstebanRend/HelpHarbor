@@ -115,6 +115,9 @@ without starting the API, or to check a database without changing it (after
 ```bash
 pnpm --filter @helpharbor/api db:indexes        # apply, then verify
 pnpm --filter @helpharbor/api db:indexes:check  # verify only: exit 0 all match, 1 missing/different, 2 no connection
+pnpm --filter @helpharbor/api db:backup <dir>         # logical backup (no sessions); see docs/operations/backup-and-restore.md
+pnpm --filter @helpharbor/api db:backup:verify <dir>  # re-hash against the manifest: exit 0 intact, 1 damaged
+pnpm --filter @helpharbor/api db:restore <dir>        # into an empty database only; digests re-checked
 ```
 
 Staging runs the first command before every release; see

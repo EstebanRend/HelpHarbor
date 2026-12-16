@@ -15,6 +15,23 @@ const CODES_BY_STATUS: Record<number, string> = {
   429: "too_many_requests",
 };
 
+/**
+ * Fixed messages for errors raised by the framework or body parsers. Their own
+ * messages quote the request (`Cannot GET /<path>`, a JSON parse error with a
+ * slice of the body), which an error response should never reflect.
+ */
+const MESSAGES_BY_STATUS: Record<number, string> = {
+  400: "The request could not be read; send valid JSON",
+  401: "Sign in first",
+  403: "You do not have access to this",
+  404: "No such route",
+  405: "Method not allowed",
+  413: "Request body is too large",
+  415: "Send the request body as application/json",
+};
+
+const genericMessage = (status: number) => MESSAGES_BY_STATUS[status] ?? "The request could not be processed";
+
 /** `http-errors` marks errors that are safe to show the client with `expose: true`. */
 function isClientHttpError(error: unknown): error is Error & { status: number } {
   if (!(error instanceof Error)) return false;
@@ -44,12 +61,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const code = CODES_BY_STATUS[status] ?? (status >= 500 ? "internal_error" : "request_failed");
-      body = { code, message: status >= 500 ? "Something went wrong" : exception.message, requestId };
+      body = { code, message: status >= 500 ? "Something went wrong" : genericMessage(status), requestId };
     } else if (isClientHttpError(exception)) {
       // Body-parser errors (malformed JSON, body too large, bad charset) are plain
       // `http-errors` objects, not HttpExceptions; they are the client's fault.
       status = exception.status;
-      body = { code: CODES_BY_STATUS[status] ?? "request_failed", message: exception.message, requestId };
+      body = { code: CODES_BY_STATUS[status] ?? "request_failed", message: genericMessage(status), requestId };
     }
 
     if (status >= 500) {

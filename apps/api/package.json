@@ -15,7 +15,10 @@
     "verify:mongo": "node --env-file-if-exists=../../.env scripts/verify-mongo-transaction.mjs",
     "seed": "nest build && node dist/seed/seed.js",
     "db:indexes": "node --env-file-if-exists=../../.env dist/database/indexes-cli.js",
-    "db:indexes:check": "node --env-file-if-exists=../../.env dist/database/indexes-cli.js --check"
+    "db:indexes:check": "node --env-file-if-exists=../../.env dist/database/indexes-cli.js --check",
+    "db:backup": "node --env-file-if-exists=../../.env dist/database/backup-cli.js backup",
+    "db:backup:verify": "node dist/database/backup-cli.js verify",
+    "db:restore": "node --env-file-if-exists=../../.env dist/database/backup-cli.js restore"
   },
   "dependencies": {
     "@helpharbor/contracts": "workspace:*",

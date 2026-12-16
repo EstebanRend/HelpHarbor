@@ -5,6 +5,8 @@ import sanitizeHtml from "sanitize-html";
  * tags: no scripts, styles, event handlers, forms, iframes or images (which
  * would also leak "read" receipts), and links only to http, https and mailto.
  */
+const ABSOLUTE_LINK = /^(?:https?:\/\/[^/]|mailto:)/i;
+
 const HTML_POLICY: sanitizeHtml.IOptions = {
   allowedTags: [
     "p", "br", "div", "span", "b", "strong", "i", "em", "u", "s", "sub", "sup", "small",
@@ -20,7 +22,16 @@ const HTML_POLICY: sanitizeHtml.IOptions = {
   // Elements whose text must not leak into the output either.
   nonTextTags: ["script", "style", "textarea", "option", "noscript", "head", "title", "template"],
   transformTags: {
-    a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer nofollow", target: "_blank" }),
+    // Only absolute links survive: a relative `href` (or one a `<base>` tag tried
+    // to re-root) would resolve against the console's own origin.
+    a: (_tagName, attribs) => {
+      const { href, ...rest } = attribs;
+      const absolute = href !== undefined && ABSOLUTE_LINK.test(href.trim());
+      return {
+        tagName: "a",
+        attribs: { ...rest, ...(absolute ? { href: href.trim() } : {}), rel: "noopener noreferrer nofollow", target: "_blank" },
+      };
+    },
   },
 };
 
