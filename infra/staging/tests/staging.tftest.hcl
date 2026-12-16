@@ -124,3 +124,71 @@ run "refuses_a_hosted_model" {
   }
   expect_failures = [var.ai_provider]
 }
+
+run "staging_has_no_demo_reset" {
+  command = apply
+
+  assert {
+    condition     = length(render_cron_job.demo_reset) == 0
+    error_message = "only the public demo resets its database"
+  }
+  assert {
+    condition     = render_web_service.api.notification_override.notifications_to_send == "failure" && render_web_service.web.notification_override.notifications_to_send == "failure"
+    error_message = "failed deploys and crashes must notify the owner"
+  }
+  assert {
+    condition     = output.demo_smoke_command == "node scripts/demo-smoke.mjs --web https://staging.helpharbor.example --api https://api.staging.helpharbor.example"
+    error_message = "the smoke command must target this deployment"
+  }
+}
+
+run "public_demo_resets_nightly" {
+  command = apply
+
+  variables {
+    public_demo   = true
+    demo_password = "harbor-demo-2026"
+  }
+
+  assert {
+    condition     = length(render_cron_job.demo_reset) == 1 && render_cron_job.demo_reset[0].schedule == "0 4 * * *"
+    error_message = "the public demo must be reset every night"
+  }
+  assert {
+    condition     = render_cron_job.demo_reset[0].start_command == "node dist/seed/seed.js --reset --allow-remote"
+    error_message = "the reset runs the seed CLI from the API image"
+  }
+  assert {
+    condition     = render_cron_job.demo_reset[0].runtime_source.image.tag == render_web_service.api.runtime_source.image.tag
+    error_message = "the reset must run the same release as the API"
+  }
+  assert {
+    condition     = render_cron_job.demo_reset[0].env_vars["MONGODB_URI"].value == render_web_service.api.env_vars["MONGODB_URI"].value && render_cron_job.demo_reset[0].env_vars["SEED_DEMO_PASSWORD"].value == "harbor-demo-2026"
+    error_message = "the reset seeds the API's database with the demo password"
+  }
+  assert {
+    condition     = !contains(keys(render_cron_job.demo_reset[0].env_vars), "NODE_ENV")
+    error_message = "the seed refuses NODE_ENV=production, so the reset job must not set it"
+  }
+  assert {
+    condition     = render_web_service.api.env_vars["AI_PROVIDER"].value == "mock"
+    error_message = "the public demo runs AI on the mock provider"
+  }
+}
+
+run "public_demo_needs_a_usable_password" {
+  command = plan
+  variables {
+    public_demo   = true
+    demo_password = "change-me-please"
+  }
+  expect_failures = [var.demo_password]
+}
+
+run "refuses_a_bad_reset_schedule" {
+  command = plan
+  variables {
+    demo_reset_schedule = "nightly"
+  }
+  expect_failures = [var.demo_reset_schedule]
+}

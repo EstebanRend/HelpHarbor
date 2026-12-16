@@ -8,6 +8,7 @@ import {
   InboundEmailResultSchema,
   PresenceChangedSchema,
   REALTIME_CLIENT_EVENTS,
+  REALTIME_EVENTS_PER_WINDOW,
   REALTIME_MAX_TICKET_ROOMS,
   REALTIME_PATH,
   REALTIME_SERVER_EVENTS,
@@ -309,6 +310,17 @@ describe("Realtime gateway (MongoDB replica set, presence in memory)", () => {
       const socket = await connect(url, await signIn(app, "pedro"));
       const ack = await command(socket, REALTIME_CLIENT_EVENTS.heartbeat, { ticketId, activity: "viewing" });
       expect(ack).toMatchObject({ ok: false, error: { code: "not_joined" } });
+    });
+
+    it(`refuses more than ${REALTIME_EVENTS_PER_WINDOW} events per window from one socket without running them`, async () => {
+      const socket = await connect(url, await signIn(app, "pedro"));
+      const acks = await Promise.all(Array.from({ length: REALTIME_EVENTS_PER_WINDOW + 2 }, () => command(socket, REALTIME_CLIENT_EVENTS.heartbeat, { ticketId, activity: "viewing" })));
+      const codes = acks.map((ack) => (ack.ok ? "ok" : ack.error.code));
+      expect(codes.filter((code) => code === "not_joined")).toHaveLength(REALTIME_EVENTS_PER_WINDOW);
+      expect(codes.filter((code) => code === "rate_limited")).toHaveLength(2);
+      // Another socket of the same person has its own window.
+      const other = await connect(url, await signIn(app, "pedro"));
+      expect(await command(other, REALTIME_CLIENT_EVENTS.heartbeat, { ticketId, activity: "viewing" })).toMatchObject({ ok: false, error: { code: "not_joined" } });
     });
 
     it(`limits a socket to ${REALTIME_MAX_TICKET_ROOMS} tickets at once`, async () => {

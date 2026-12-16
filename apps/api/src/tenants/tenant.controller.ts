@@ -9,7 +9,7 @@ import {
 } from "@helpharbor/contracts";
 import type { TenantAuthContext } from "../auth/auth-context";
 import { toTenantSummary } from "../auth/auth.service";
-import { CurrentTenant, RequirePermission } from "../auth/decorators";
+import { AnyMember, CurrentTenant, RequirePermission } from "../auth/decorators";
 import { TenancyRepository } from "./tenancy.repository";
 
 /** The active workspace. There is no tenant id in the path: it always comes from the session. */
@@ -17,6 +17,7 @@ import { TenancyRepository } from "./tenancy.repository";
 export class TenantController {
   constructor(private readonly tenancy: TenancyRepository) {}
 
+  @AnyMember()
   @Get()
   current(@CurrentTenant() auth: TenantAuthContext): {
     tenant: TenantSummary;

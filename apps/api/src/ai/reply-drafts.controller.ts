@@ -3,7 +3,7 @@ import type { ReplyDraft, ReplyDraftListResponse } from "@helpharbor/contracts";
 import type { Response } from "express";
 import { ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
-import { CurrentTenant, RequirePermission } from "../auth/decorators";
+import { CurrentTenant, RateLimit, RequirePermission } from "../auth/decorators";
 import { ApiError } from "../http/api-error";
 import { ReplyDraftsService, toReplyDraft } from "./reply-drafts.service";
 
@@ -33,6 +33,7 @@ export class ReplyDraftsController {
    * `no_coverage` (retrieval found nothing; no model call) or `failed`.
    */
   @RequirePermission("tickets:reply")
+  @RateLimit("ai")
   @Post(":id/ai/drafts")
   async create(
     @CurrentTenant() auth: TenantAuthContext,

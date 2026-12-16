@@ -20,6 +20,9 @@ describe("loadConfig", () => {
   });
 
   it("runs the SLA breach check every 60 s, except under test, unless set", () => {
+    expect(loadConfig(valid)).toMatchObject({ RATE_LIMIT_STORE: "redis", RATE_LIMIT_LOGIN_PER_MINUTE: 30, RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT: 10, AI_DAILY_REQUEST_BUDGET: 2000, TRUST_PROXY_HOPS: 0 });
+    expect(loadConfig({ ...valid, NODE_ENV: "test" })).toMatchObject({ RATE_LIMIT_STORE: "memory", RATE_LIMIT_LOGIN_PER_MINUTE: 0, RATE_LIMIT_WRITES_PER_MINUTE: 0, AI_REQUESTS_PER_MINUTE: 0 });
+    expect(() => loadConfig({ ...valid, TRUST_PROXY_HOPS: "6" })).toThrow(ConfigValidationError);
     expect(loadConfig(valid).SLA_BREACH_CHECK_SECONDS).toBe(60);
     expect(loadConfig({ ...valid, NODE_ENV: "test" }).SLA_BREACH_CHECK_SECONDS).toBe(0);
     expect(loadConfig({ ...valid, NODE_ENV: "test", SLA_BREACH_CHECK_SECONDS: "5" }).SLA_BREACH_CHECK_SECONDS).toBe(5);

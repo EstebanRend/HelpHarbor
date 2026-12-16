@@ -125,6 +125,11 @@ resource "render_web_service" "api" {
 
   custom_domains = [{ name = local.api_host }]
 
+  # Failed deploys and crashed instances e-mail the workspace owner.
+  notification_override = {
+    notifications_to_send = "failure"
+  }
+
   env_vars = {
     NODE_ENV               = { value = "production" }
     APP_VERSION            = { value = var.image_tag }
@@ -160,6 +165,10 @@ resource "render_web_service" "web" {
   }
 
   custom_domains = [{ name = var.domain }]
+
+  notification_override = {
+    notifications_to_send = "failure"
+  }
 
   env_vars = {
     NODE_ENV     = { value = "production" }

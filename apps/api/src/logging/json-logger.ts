@@ -84,6 +84,10 @@ export class JsonLogger implements LoggerService {
     const correlation = currentLogContext();
     if (correlation?.requestId) line.requestId = correlation.requestId;
     if (correlation?.jobId) line.jobId = correlation.jobId;
+    if (correlation?.trace) {
+      line.traceId = correlation.trace.traceId;
+      line.spanId = correlation.trace.spanId;
+    }
 
     if (message instanceof Error) {
       line.msg = message.message;

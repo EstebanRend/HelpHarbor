@@ -21,6 +21,12 @@ describe("JsonLogger", () => {
     ]);
   });
 
+  it("adds the trace and span of the current context", () => {
+    const trace = { traceId: "4bf92f3577b34da6a3ce929d0e0e4736", spanId: "00f067aa0ba902b7", sampled: true };
+    withLogContext({ requestId: "req-12345678", trace }, () => logger.log("traced", "Http"));
+    expect(lines[0]).toMatchObject({ requestId: "req-12345678", traceId: trace.traceId, spanId: trace.spanId, msg: "traced" });
+  });
+
   it("keeps the request ID across awaits", async () => {
     await withLogContext({ requestId: "req-async-01" }, async () => {
       await new Promise((r) => setTimeout(r, 5));

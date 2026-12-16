@@ -1,6 +1,6 @@
 {
   "name": "@helpharbor/e2e",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "description": "Playwright browser tests against the built web app and API",
   "scripts": {

@@ -11,6 +11,8 @@ import { HttpAdapterHost } from "@nestjs/core";
 import {
   PresenceHeartbeatSchema,
   REALTIME_CLIENT_EVENTS,
+  REALTIME_EVENT_WINDOW_MS,
+  REALTIME_EVENTS_PER_WINDOW,
   REALTIME_MAX_TICKET_ROOMS,
   REALTIME_PATH,
   REALTIME_SERVER_EVENTS,
@@ -99,6 +101,7 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
   private readonly redisClients: Redis[] = [];
   /** Presence cleanups of closed sockets, awaited at shutdown before Redis is closed. */
   private readonly pending = new Set<Promise<void>>();
+  private readonly eventWindows = new WeakMap<HhSocket, { startedAt: number; count: number }>();
   /** Run before sockets close at shutdown, so publishers stop first (the outbox relay). */
   private readonly beforeClose: Array<() => Promise<void>> = [];
 
@@ -221,10 +224,30 @@ export class RealtimeGateway implements OnApplicationBootstrap, BeforeApplicatio
     });
   }
 
+  /**
+   * Fixed window of client events per socket. A misbehaving tab cannot turn
+   * joins or heartbeats into a stream of database and Redis calls; refused
+   * events are answered with `rate_limited` and run nothing.
+   */
+  private allowEvent(socket: HhSocket): boolean {
+    const now = Date.now();
+    let window = this.eventWindows.get(socket);
+    if (!window || now - window.startedAt >= REALTIME_EVENT_WINDOW_MS) {
+      window = { startedAt: now, count: 0 };
+      this.eventWindows.set(socket, window);
+    }
+    window.count += 1;
+    return window.count <= REALTIME_EVENTS_PER_WINDOW;
+  }
+
   /** Runs a command and answers its acknowledgement; failures never leak details. */
   private handle(socket: HhSocket, event: string, run: (payload: unknown) => Promise<TicketJoinAck | RealtimeAck>): void {
     socket.on(event, (payload: unknown, ack?: unknown) => {
       const reply = typeof ack === "function" ? (ack as (body: unknown) => void) : () => undefined;
+      if (!this.allowEvent(socket)) {
+        reply(fail("rate_limited", "Too many realtime events; slow down"));
+        return;
+      }
       run(payload)
         .then(reply)
         .catch((error: unknown) => {

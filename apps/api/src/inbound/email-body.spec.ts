@@ -16,6 +16,17 @@ describe("inbound email bodies", () => {
     );
   });
 
+  it("drops links that are not absolute http(s) or mailto, even under a <base> tag", () => {
+    const html = sanitizeEmailHtml(
+      '<base href="https://evil.example/"><a href="/reset">a</a><a href="reset">b</a><a href="//evil.example">c</a>' +
+        '<a href="#top">d</a><a href=" mailto:help@acme.example ">e</a>',
+    );
+    expect(html).toBe(
+      ["a", "b", "c", "d"].map((t) => `<a rel="noopener noreferrer nofollow" target="_blank">${t}</a>`).join("") +
+        '<a href="mailto:help@acme.example" rel="noopener noreferrer nofollow" target="_blank">e</a>',
+    );
+  });
+
   it("derives plain text from HTML with line breaks and decoded entities", () => {
     expect(htmlToText("<html><head><title>T</title></head><body><p>Hi &amp; hello</p><p>a &lt; b<br>c</p></body></html>")).toBe(
       "Hi & hello\na < b\nc",

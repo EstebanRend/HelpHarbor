@@ -15,7 +15,8 @@ import { ApiError } from "../http/api-error";
 import { JobRetryRegistry } from "../jobs/job-retry.registry";
 import { JobRunStore } from "../jobs/job-run.store";
 import { type AttemptResult, JobRunner } from "../jobs/job-runner";
-import { currentLogContext, withLogContext } from "../logging/request-context";
+import { currentLogContext, currentTraceparent, withLogContext } from "../logging/request-context";
+import { startSpan } from "../tracing/trace-context";
 import { redisConnectionOptions } from "../sla/sla-breach.job";
 import { TriageService } from "./triage.service";
 
@@ -26,6 +27,8 @@ export interface TriageJobData {
   suggestionId: string;
   /** Request that queued the job, carried into the worker's log lines. */
   requestId?: string | null;
+  /** Span of the request that queued the job; the worker's span is its child. */
+  traceparent?: string | null;
 }
 
 /**
@@ -118,7 +121,7 @@ export class TriageJobs implements OnModuleInit, OnApplicationBootstrap, OnAppli
     if (!this.queue) throw new Error("triage queue not started");
     await this.queue.add(
       "triage",
-      { tenantId: run.tenantId.toHexString(), suggestionId: run.resourceId.toHexString(), requestId: run.requestId },
+      { tenantId: run.tenantId.toHexString(), suggestionId: run.resourceId.toHexString(), requestId: run.requestId, traceparent: currentTraceparent() },
       {
         jobId: run.jobId,
         attempts: run.maxAttempts,
@@ -142,7 +145,8 @@ export class TriageJobs implements OnModuleInit, OnApplicationBootstrap, OnAppli
   /** BullMQ processor: a retry is a thrown error (BullMQ applies the backoff), a dead letter an unrecoverable one. */
   private async process(job: Job<TriageJobData>): Promise<void> {
     const jobId = job.id ?? "";
-    await withLogContext({ jobId, ...(job.data.requestId ? { requestId: job.data.requestId } : {}) }, async () => {
+    const trace = startSpan(job.data.traceparent);
+    await withLogContext({ jobId, trace, ...(job.data.requestId ? { requestId: job.data.requestId } : {}) }, async () => {
       const result = await this.attempt(
         new ObjectId(job.data.tenantId),
         new ObjectId(job.data.suggestionId),

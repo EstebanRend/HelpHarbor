@@ -1,7 +1,7 @@
 import { Body, Controller, HttpStatus, Post, Res, UseGuards } from "@nestjs/common";
 import { InboundEmailSchema, type InboundEmail, type InboundEmailResult } from "@helpharbor/contracts";
 import type { Response } from "express";
-import { Public } from "../auth/decorators";
+import { Public, RateLimit } from "../auth/decorators";
 import { ZodBodyPipe } from "../http/zod-body.pipe";
 import { InboundSignatureGuard } from "./inbound-signature.guard";
 import { InboundService } from "./inbound.service";
@@ -16,6 +16,7 @@ export class InboundController {
   constructor(private readonly inbound: InboundService) {}
 
   @Public()
+  @RateLimit("inbound")
   @UseGuards(InboundSignatureGuard)
   @Post("email")
   async email(

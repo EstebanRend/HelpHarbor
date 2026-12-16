@@ -157,14 +157,15 @@ it does not expect.
 
 ## Resetting the data
 
-In the API Shell (the database user may drop collections but not the
-database itself):
+In the API Shell (`dbAdmin` on `helpharbor` includes `dropDatabase`; the
+seed refuses `NODE_ENV=production`, so unset it for this one command):
 
 ```bash
-node -e "const {MongoClient}=require('mongodb');MongoClient.connect(process.env.MONGODB_URI).then(async c=>{for(const {name} of await c.db().listCollections().toArray())await c.db().collection(name).drop();await c.close()})"
-node dist/database/indexes-cli.js
-read -rs SEED_DEMO_PASSWORD && export SEED_DEMO_PASSWORD && node dist/seed/seed.js
+read -rs SEED_DEMO_PASSWORD && export SEED_DEMO_PASSWORD && env -u NODE_ENV node dist/seed/seed.js --reset --allow-remote
 ```
+
+The public demo runs the same command every night as a cron job — see
+[public demo and monitoring](public-demo.md).
 
 Then restart the API service so in-memory caches and BullMQ schedulers start
 clean. Redis needs no reset: job state is keyed by IDs that the new data will

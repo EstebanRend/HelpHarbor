@@ -10,7 +10,7 @@ import {
 import type { Request, Response } from "express";
 import { ObjectId } from "mongodb";
 import type { TenantAuthContext } from "../auth/auth-context";
-import { CurrentTenant, RequirePermission } from "../auth/decorators";
+import { CurrentTenant, RateLimit, RequirePermission } from "../auth/decorators";
 import { ApiError } from "../http/api-error";
 import { ZodBodyPipe } from "../http/zod-body.pipe";
 import { parseIfMatch, ticketEtag } from "../tickets/presenters";
@@ -43,6 +43,7 @@ export class TriageController {
 
   /** 202 with the queued job; 200 with the job already queued for this ticket. */
   @RequirePermission("tickets:reply")
+  @RateLimit("ai")
   @Post(":id/ai/triage")
   async request(
     @CurrentTenant() auth: TenantAuthContext,

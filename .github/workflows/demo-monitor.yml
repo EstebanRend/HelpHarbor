@@ -1,0 +1,64 @@
+name: Demo monitor
+
+# Read-only smoke test of the deployed public demo every 30 minutes: web and API
+# health, security headers, the release version, demo sign-in, the ticket queue
+# and the realtime handshake through the web origin. A failing run is the alert
+# (GitHub notifies on failed scheduled workflows); the JSON report is attached.
+# Settings: repository variables DEMO_WEB_URL, DEMO_API_URL (optional),
+# DEMO_EXPECT_VERSION (optional) and the secret DEMO_SMOKE_PASSWORD.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-monitor
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke test the public demo
+    if: vars.DEMO_WEB_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEMO_WEB_URL: ${{ vars.DEMO_WEB_URL }}
+      DEMO_API_URL: ${{ vars.DEMO_API_URL }}
+      DEMO_EXPECT_VERSION: ${{ vars.DEMO_EXPECT_VERSION }}
+      DEMO_SMOKE_PASSWORD: ${{ secrets.DEMO_SMOKE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the smoke test
+        run: |
+          args=(--web "$DEMO_WEB_URL" --json)
+          if [ -n "$DEMO_API_URL" ]; then args+=(--api "$DEMO_API_URL"); fi
+          if [ -n "$DEMO_EXPECT_VERSION" ]; then args+=(--expect-version "$DEMO_EXPECT_VERSION"); fi
+          set +e
+          node scripts/demo-smoke.mjs "${args[@]}" > smoke.json
+          status=$?
+          set -e
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("smoke.json", "utf8"));
+            const rows = r.checks.map((c) => `| ${c.status} | ${c.name} | ${c.ms} | ${c.detail.replaceAll("|", "\\|")} |`);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, ["### Demo smoke test", "", "| Result | Check | ms | Detail |", "|---|---|---:|---|", ...rows, ""].join("\n"));
+          ' || true
+          exit $status
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-smoke-${{ github.run_id }}
+          path: smoke.json
+          retention-days: 14
+          if-no-files-found: ignore

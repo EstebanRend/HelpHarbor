@@ -1,6 +1,7 @@
 import { searchTerms } from "@helpharbor/contracts";
 import { AiProviderError } from "../ai/ai-provider";
 import type { AppConfig } from "../config/env";
+import { outgoingTraceparent } from "../logging/request-context";
 
 /**
  * Turns text into vectors for knowledge-base retrieval. `modelId` names the
@@ -81,6 +82,7 @@ export class OpenAiCompatibleEmbeddingProvider implements EmbeddingProvider {
         headers: {
           "content-type": "application/json",
           ...(this.options.apiKey ? { authorization: `Bearer ${this.options.apiKey}` } : {}),
+          ...traceHeader(),
         },
         body: JSON.stringify({ model: this.modelId, input: texts }),
         signal: AbortSignal.timeout(timeoutMs),
@@ -127,4 +129,10 @@ export function cosine(a: readonly number[], b: readonly number[]): number {
   let dot = 0;
   for (let i = 0; i < a.length; i += 1) dot += a[i]! * b[i]!;
   return dot;
+}
+
+/** Passes the current trace on, so the provider's own tracing joins it. */
+function traceHeader(): Record<string, string> {
+  const traceparent = outgoingTraceparent();
+  return traceparent ? { traceparent } : {};
 }

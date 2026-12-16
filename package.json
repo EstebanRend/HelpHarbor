@@ -1,5 +1,6 @@
 {
   "name": "helpharbor",
+  "version": "1.0.0-rc.1",
   "private": true,
   "packageManager": "pnpm@10.18.0",
   "engines": {
@@ -18,6 +19,10 @@
     "infra:down": "docker compose down",
     "verify:mongo": "pnpm --filter @helpharbor/api verify:mongo",
     "seed": "pnpm --filter @helpharbor/api seed",
+    "demo:reset": "pnpm --filter @helpharbor/api demo:reset",
+    "demo:smoke": "node scripts/demo-smoke.mjs",
+    "changelog": "node scripts/changelog.mjs",
+    "test:scripts": "node --test scripts/tests/*.test.mjs",
     "e2e": "pnpm --filter @helpharbor/e2e e2e"
   },
   "devDependencies": {
