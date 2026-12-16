@@ -63,7 +63,12 @@ export const REALTIME_ERROR_CODES = [
   "too_many_rooms",
   "session_expired",
   "unavailable",
+  "rate_limited",
 ] as const;
+
+/** A socket may send this many events per window; more are refused with `rate_limited` until the window ends. */
+export const REALTIME_EVENTS_PER_WINDOW = 30;
+export const REALTIME_EVENT_WINDOW_MS = 10_000;
 export const RealtimeErrorCodeSchema = z.enum(REALTIME_ERROR_CODES);
 export type RealtimeErrorCode = z.infer<typeof RealtimeErrorCodeSchema>;
 

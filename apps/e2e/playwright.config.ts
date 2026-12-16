@@ -46,7 +46,8 @@ export default defineConfig({
       command: "node dist/main.js",
       cwd: "../api",
       url: `http://localhost:${API_PORT}/api/v1/health`,
-      env: { API_PORT: String(API_PORT), WEB_ORIGIN: WEB_URL, INBOUND_WEBHOOK_SECRET: process.env.INBOUND_WEBHOOK_SECRET },
+      // Every test signs in through the same web server address, so the per-address sign-in limit is off here.
+      env: { API_PORT: String(API_PORT), WEB_ORIGIN: WEB_URL, INBOUND_WEBHOOK_SECRET: process.env.INBOUND_WEBHOOK_SECRET, RATE_LIMIT_LOGIN_PER_MINUTE: "0" },
       reuseExistingServer: !CI,
       timeout: 60_000,
     },

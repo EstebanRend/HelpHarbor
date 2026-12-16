@@ -1,5 +1,6 @@
 import type { AiProviderName } from "@helpharbor/contracts";
 import { type AiObjectRequest, type AiObjectResult, type AiProvider, AiProviderError } from "./ai-provider";
+import { outgoingTraceparent } from "../logging/request-context";
 
 export interface OpenAiCompatibleOptions {
   name: Extract<AiProviderName, "hosted" | "local">;
@@ -49,6 +50,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
         headers: {
           "content-type": "application/json",
           ...(this.options.apiKey ? { authorization: `Bearer ${this.options.apiKey}` } : {}),
+          ...traceHeader(),
         },
         body: JSON.stringify({
           model: this.modelId,
@@ -96,4 +98,10 @@ export class OpenAiCompatibleProvider implements AiProvider {
       latencyMs: elapsed(),
     };
   }
+}
+
+/** Passes the current trace on, so the provider's own tracing joins it. */
+function traceHeader(): Record<string, string> {
+  const traceparent = outgoingTraceparent();
+  return traceparent ? { traceparent } : {};
 }

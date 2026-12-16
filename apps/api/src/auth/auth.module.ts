@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
+import { RateLimitGuard } from "../rate-limit/rate-limit.guard";
+import { RateLimitModule } from "../rate-limit/rate-limit.module";
 import { TenantsModule } from "../tenants/tenants.module";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
@@ -10,9 +12,9 @@ import { TenantGuard } from "./guards/tenant.guard";
 import { PasswordService } from "./password.service";
 import { SessionsRepository } from "./sessions.repository";
 
-/** Global guards run in registration order: session → CSRF → tenant → role. */
+/** Global guards run in registration order: session → CSRF → tenant → role → rate limit. */
 @Module({
-  imports: [TenantsModule],
+  imports: [TenantsModule, RateLimitModule],
   controllers: [AuthController],
   providers: [
     AuthService,
@@ -22,6 +24,7 @@ import { SessionsRepository } from "./sessions.repository";
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
   exports: [PasswordService, SessionsRepository],
 })

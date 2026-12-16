@@ -105,6 +105,35 @@ const EnvSchema = z.object({
   JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
   /** Delay before the second attempt; each further attempt waits twice as long. */
   JOB_BACKOFF_MS: z.coerce.number().int().min(100).max(600_000).default(5_000),
+  /**
+   * Proxy hops in front of the API whose `X-Forwarded-For` entries are trusted
+   * for the client address used by per-address rate limits. 0 (the default)
+   * uses the socket address; behind the Next.js proxy alone use 1.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /**
+   * Where rate-limit counters live: `redis` (shared by every API instance, on
+   * REDIS_URL) or `memory` (one process). Defaults to redis, and to memory
+   * when NODE_ENV=test. If Redis is unreachable requests are let through and
+   * a warning is logged.
+   */
+  RATE_LIMIT_STORE: z.enum(["redis", "memory"]).optional(),
+  /** Sign-in attempts per client address per minute; 0 turns the limit off. Defaults to 30, and to 0 when NODE_ENV=test. */
+  RATE_LIMIT_LOGIN_PER_MINUTE: z.coerce.number().int().min(0).max(10_000).optional(),
+  /** Failed sign-ins per email address per 15 minutes before further attempts are refused; 0 turns it off. Defaults to 10, and to 0 when NODE_ENV=test. */
+  RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT: z.coerce.number().int().min(0).max(1000).optional(),
+  /** Writes (non-GET requests) per signed-in user per minute; 0 turns it off. Defaults to 300, and to 0 when NODE_ENV=test. */
+  RATE_LIMIT_WRITES_PER_MINUTE: z.coerce.number().int().min(0).max(100_000).optional(),
+  /** Inbound email webhook calls per client address per minute; 0 turns it off. Defaults to 600, and to 0 when NODE_ENV=test. */
+  RATE_LIMIT_INBOUND_PER_MINUTE: z.coerce.number().int().min(0).max(100_000).optional(),
+  /** AI requests (triage, reply drafts) per workspace per minute; 0 turns it off. Defaults to 30, and to 0 when NODE_ENV=test. */
+  AI_REQUESTS_PER_MINUTE: z.coerce.number().int().min(0).max(10_000).optional(),
+  /** AI requests per workspace per UTC day; 0 means no daily budget. Defaults to 2000, and to 0 when NODE_ENV=test. */
+  AI_DAILY_REQUEST_BUDGET: z.coerce.number().int().min(0).max(10_000_000).optional(),
+  /** Consecutive model outages or timeouts that open the AI circuit breaker; 0 turns the breaker off. */
+  AI_BREAKER_FAILURES: z.coerce.number().int().min(0).max(100).default(5),
+  /** While open, the breaker refuses model calls for this long, then lets one trial call through. */
+  AI_BREAKER_COOLDOWN_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
   /** `json` writes one redacted JSON object per log line. Defaults to json in production, text otherwise. */
   LOG_FORMAT: z.enum(["json", "text"]).optional(),
 }).superRefine((env, ctx) => {
@@ -120,7 +149,15 @@ const EnvSchema = z.object({
 type ParsedEnv = z.infer<typeof EnvSchema>;
 
 export type AppConfig = Readonly<
-  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT" | "KB_EMBED_INTERVAL_SECONDS" | "REPORT_ROLLUP_INTERVAL_SECONDS"> & {
+  Omit<ParsedEnv, "COOKIE_SECURE" | "SLA_BREACH_CHECK_SECONDS" | "REALTIME_REDIS" | "REALTIME_RELAY_INTERVAL_MS" | "AI_TRIAGE_QUEUE" | "LOG_FORMAT" | "KB_EMBED_INTERVAL_SECONDS" | "REPORT_ROLLUP_INTERVAL_SECONDS" | "RATE_LIMIT_STORE" | "RATE_LIMIT_LOGIN_PER_MINUTE" | "RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT" | "RATE_LIMIT_WRITES_PER_MINUTE" | "RATE_LIMIT_INBOUND_PER_MINUTE" | "AI_REQUESTS_PER_MINUTE" | "AI_DAILY_REQUEST_BUDGET"> & {
+    RATE_LIMIT_STORE: "redis" | "memory";
+    RATE_LIMIT_LOGIN_PER_MINUTE: number;
+    RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT: number;
+    RATE_LIMIT_WRITES_PER_MINUTE: number;
+    RATE_LIMIT_INBOUND_PER_MINUTE: number;
+    AI_REQUESTS_PER_MINUTE: number;
+    AI_DAILY_REQUEST_BUDGET: number;
+
     KB_EMBED_INTERVAL_SECONDS: number;
     REPORT_ROLLUP_INTERVAL_SECONDS: number;
     LOG_FORMAT: "json" | "text";
@@ -152,10 +189,18 @@ export function loadConfig(raw: Record<string, string | undefined>): AppConfig {
       result.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`),
     );
   }
-  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, KB_EMBED_INTERVAL_SECONDS, REPORT_ROLLUP_INTERVAL_SECONDS, ...rest } =
+  const { COOKIE_SECURE, SLA_BREACH_CHECK_SECONDS, REALTIME_REDIS, REALTIME_RELAY_INTERVAL_MS, AI_TRIAGE_QUEUE, LOG_FORMAT, KB_EMBED_INTERVAL_SECONDS, REPORT_ROLLUP_INTERVAL_SECONDS, RATE_LIMIT_STORE, RATE_LIMIT_LOGIN_PER_MINUTE, RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT, RATE_LIMIT_WRITES_PER_MINUTE, RATE_LIMIT_INBOUND_PER_MINUTE, AI_REQUESTS_PER_MINUTE, AI_DAILY_REQUEST_BUDGET, ...rest } =
     result.data;
+  const testing = rest.NODE_ENV === "test";
   return Object.freeze({
     ...rest,
+    RATE_LIMIT_STORE: RATE_LIMIT_STORE ?? (rest.NODE_ENV === "test" ? "memory" : "redis"),
+    RATE_LIMIT_LOGIN_PER_MINUTE: RATE_LIMIT_LOGIN_PER_MINUTE ?? (testing ? 0 : 30),
+    RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT: RATE_LIMIT_LOGIN_FAILURES_PER_ACCOUNT ?? (testing ? 0 : 10),
+    RATE_LIMIT_WRITES_PER_MINUTE: RATE_LIMIT_WRITES_PER_MINUTE ?? (testing ? 0 : 300),
+    RATE_LIMIT_INBOUND_PER_MINUTE: RATE_LIMIT_INBOUND_PER_MINUTE ?? (testing ? 0 : 600),
+    AI_REQUESTS_PER_MINUTE: AI_REQUESTS_PER_MINUTE ?? (testing ? 0 : 30),
+    AI_DAILY_REQUEST_BUDGET: AI_DAILY_REQUEST_BUDGET ?? (testing ? 0 : 2000),
     LOG_FORMAT: LOG_FORMAT ?? (rest.NODE_ENV === "production" ? "json" : "text"),
     AI_TRIAGE_QUEUE: AI_TRIAGE_QUEUE ?? (rest.NODE_ENV === "test" ? "inline" : "bullmq"),
     REALTIME_RELAY_INTERVAL_MS: REALTIME_RELAY_INTERVAL_MS ?? (rest.NODE_ENV === "test" ? 0 : 500),
