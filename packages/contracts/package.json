@@ -1,6 +1,6 @@
 {
   "name": "@helpharbor/contracts",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "description": "Zod schemas shared by the HelpHarbor web app, API and workers",
   "main": "dist/index.js",

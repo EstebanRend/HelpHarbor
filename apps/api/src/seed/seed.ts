@@ -1,51 +1,65 @@
 import { resolve } from "node:path";
 import { MongoClient } from "mongodb";
-import { PasswordService } from "../auth/password.service";
-import { ensureCollections } from "../database/schema";
-import { DEMO_USERS, seedDemoIdentities } from "./demo-identities";
-import { seedDemoMacros } from "./demo-macros";
-import { seedDemoSla } from "./demo-sla";
-import { seedSyntheticTickets } from "./synthetic-tickets";
+import { resetDemoDatabase, resetRefusal, runDemoSeed } from "./demo";
 
-// Usage: pnpm seed   (reads MONGODB_URI and SEED_DEMO_PASSWORD from the root .env)
-async function main(): Promise<void> {
+/*
+ * Usage (reads MONGODB_URI and SEED_DEMO_PASSWORD from the root .env):
+ *   pnpm seed                        create or update the demo data; a rerun changes nothing
+ *   pnpm demo:reset                  drop the database and seed it again from nothing
+ *   pnpm demo:reset --allow-remote   the same against a database that is not on this machine
+ *
+ * Exit codes: 0 done, 1 seed failed, 2 usage error or refused reset.
+ */
+async function main(): Promise<number> {
+  const args = process.argv.slice(2);
+  const reset = args.includes("--reset");
+  const allowRemote = args.includes("--allow-remote");
+  const unknown = args.filter((arg) => arg !== "--reset" && arg !== "--allow-remote");
+  if (unknown.length > 0 || (allowRemote && !reset)) {
+    console.error(`unknown or misplaced argument: ${[...unknown, ...(allowRemote && !reset ? ["--allow-remote"] : [])].join(" ")}\nusage: seed [--reset [--allow-remote]]`);
+    return 2;
+  }
+
   try {
     process.loadEnvFile(resolve(__dirname, "../../../../.env"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("MONGODB_URI is not set");
+  if (!uri) {
+    console.error("seed failed: MONGODB_URI is not set");
+    return 2;
+  }
+  if (reset) {
+    const refusal = resetRefusal(uri, process.env, allowRemote);
+    if (refusal) {
+      console.error(`demo reset refused: ${refusal}`);
+      return 2;
+    }
+  }
 
-  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000, appName: "helpharbor-seed" });
   try {
     const db = client.db();
-    await ensureCollections(db);
-    const summary = await seedDemoIdentities(db, process.env.SEED_DEMO_PASSWORD ?? "", new PasswordService());
-    console.log(`seeded ${summary.tenants} tenants, ${summary.users} users, ${summary.memberships} memberships`);
-    console.log("demo accounts (password = SEED_DEMO_PASSWORD):");
-    for (const user of DEMO_USERS) {
-      const roles = user.memberships.map((m) => `${m.role}@${m.tenant}`).join(", ");
-      console.log(`  ${user.email.padEnd(38)} ${roles}`);
-    }
-
-    const macros = await seedDemoMacros(db);
-    console.log(`seeded starter macros: ${macros.inserted} inserted, ${macros.unchanged} unchanged`);
-
-    const sla = await seedDemoSla(db);
-    console.log(`seeded SLA calendars and policies (version 1): ${sla.inserted} inserted, ${sla.unchanged} unchanged`);
-
-    const tickets = await seedSyntheticTickets(db);
-    const perTenant = Object.entries(tickets.perTenant).map(([slug, n]) => `${slug} ${n}`).join(", ");
-    console.log(`seeded ${tickets.tickets} synthetic tickets (${perTenant}), ${tickets.messages} messages, ${tickets.customers} customers`);
-    console.log(`  documents: ${tickets.inserted} inserted, ${tickets.updated} updated, ${tickets.unchanged} unchanged`);
-    console.log(`  digest ${tickets.digest} (matches the database)`);
+    const password = process.env.SEED_DEMO_PASSWORD ?? "";
+    const log = (line: string) => console.log(line);
+    if (reset) await resetDemoDatabase(db, password, log);
+    else await runDemoSeed(db, password, log);
+    return 0;
+  } catch (error) {
+    console.error(`seed failed: ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
   } finally {
     await client.close();
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(`seed failed: ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
-});
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (error: unknown) => {
+    console.error(`seed failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  },
+);

@@ -1,6 +1,6 @@
 {
   "name": "@helpharbor/sla-engine",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "description": "Pure business-hours SLA clock shared by the HelpHarbor API and workers (no I/O)",
   "main": "dist/index.js",

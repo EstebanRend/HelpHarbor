@@ -106,6 +106,16 @@ pnpm seed
 - Ids are fixed, so re-running the seed changes nothing. A password is only re-hashed when `SEED_DEMO_PASSWORD` changes.
 - The seed refuses an empty, short or placeholder password; the password lives only in your `.env`.
 
+### Resetting a demo
+
+`pnpm demo:reset` drops the whole database and seeds it again, so a demo that
+visitors changed starts over with the same accounts, tickets and digest as a
+fresh seed. It checks `SEED_DEMO_PASSWORD` before dropping anything, refuses to
+run with `NODE_ENV=production`, and refuses a database that is not on this
+machine unless you pass `pnpm demo:reset -- --allow-remote`. Never point it at
+a database with real conversations. Exit codes: 0 done, 1 seed failed, 2
+refused or usage error.
+
 ### Indexes
 
 The API creates collections, validators and indexes when it starts. To do it
